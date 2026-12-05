@@ -114,25 +114,28 @@ def delete_user_media_file(
     media_id: uuid.UUID,
     storage: StorageBackend,
 ) -> uuid.UUID:
-    """Delete an owned media record and remove its stored file safely."""
+    """Delete an owned media record and remove its original and processed stored files."""
     media = get_user_media_file(db=db, user=user, media_id=media_id)
-    storage_key = media.storage_key
+    storage_keys = [media.storage_key]
+    if media.processed_storage_key:
+        storage_keys.append(media.processed_storage_key)
 
     db.delete(media)
     db.commit()
 
-    try:
-        removed = storage.delete(storage_key)
-        if not removed:
-            logger.warning(
-                "Stored file already missing during delete for media_id=%s",
+    for key in storage_keys:
+        try:
+            removed = storage.delete(key)
+            if not removed:
+                logger.warning(
+                    "Stored file already missing during delete for media_id=%s",
+                    media_id,
+                )
+        except OSError:
+            logger.error(
+                "I/O error deleting stored file for media_id=%s",
                 media_id,
             )
-    except OSError:
-        logger.error(
-            "I/O error deleting stored file for media_id=%s",
-            media_id,
-        )
 
     logger.info("Deleted media id=%s user_id=%s", media_id, user.id)
     return media_id

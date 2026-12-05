@@ -169,6 +169,23 @@ class ServiceUnavailableException(AppException):
         )
 
 
+class GatewayTimeoutException(AppException):
+    """Raised when a media processing subprocess exceeds its execution timeout."""
+
+    def __init__(
+        self,
+        message: str = "Processing operation timed out",
+        error_code: str = "PROCESSING_TIMEOUT",
+        details: Any | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            error_code=error_code,
+            details=details,
+        )
+
+
 def _build_error_payload(
     *,
     code: str,

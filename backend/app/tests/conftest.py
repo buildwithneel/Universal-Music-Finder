@@ -44,9 +44,26 @@ def media_tmp_dir(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def isolated_settings(test_settings: Settings, media_tmp_dir: Path) -> Settings:
-    """Provide settings pointed at the per-test temporary media storage directory."""
-    return test_settings.model_copy(update={"media_storage_dir": str(media_tmp_dir)})
+def processing_tmp_dir(tmp_path: Path) -> Path:
+    """Provide an isolated temporary directory for FFmpeg processing during tests."""
+    proc_dir = tmp_path / "media_processing"
+    proc_dir.mkdir(parents=True, exist_ok=True)
+    return proc_dir
+
+
+@pytest.fixture()
+def isolated_settings(
+    test_settings: Settings,
+    media_tmp_dir: Path,
+    processing_tmp_dir: Path,
+) -> Settings:
+    """Provide settings pointed at per-test temporary storage and processing dirs."""
+    return test_settings.model_copy(
+        update={
+            "media_storage_dir": str(media_tmp_dir),
+            "temp_storage_dir": str(processing_tmp_dir),
+        }
+    )
 
 
 @pytest.fixture()

@@ -1,27 +1,58 @@
-"""Uploaded media file ORM model."""
+"""Uploaded and processed media file ORM model."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 import uuid
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.database.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
+from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.user import User
 
 
-class MediaFile(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
-    """Tracks validated audio and video files uploaded by authenticated users."""
+class MediaFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Tracks uploaded media files and their normalized audio processing metadata."""
 
     __tablename__ = "media_files"
     __table_args__ = (
         CheckConstraint("media_type IN ('audio', 'video')", name="valid_media_type"),
         CheckConstraint("file_size > 0", name="positive_file_size"),
+        CheckConstraint(
+            "upload_status IN ('uploaded', 'processing', 'processed', 'failed')",
+            name="valid_upload_status",
+        ),
+        CheckConstraint(
+            "processed_file_size IS NULL OR processed_file_size > 0",
+            name="positive_processed_file_size",
+        ),
+        CheckConstraint(
+            "duration_seconds IS NULL OR duration_seconds >= 0",
+            name="non_negative_duration_seconds",
+        ),
+        CheckConstraint(
+            "sample_rate IS NULL OR sample_rate > 0",
+            name="positive_sample_rate",
+        ),
+        CheckConstraint(
+            "channels IS NULL OR channels > 0",
+            name="positive_channels",
+        ),
         Index("ix_media_files_user_created", "user_id", "created_at"),
     )
 
@@ -48,6 +79,23 @@ class MediaFile(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         server_default=text("'uploaded'"),
         nullable=False,
         index=True,
+    )
+
+    # Audio extraction / normalization output metadata
+    processed_storage_key: Mapped[str | None] = mapped_column(
+        String(512),
+        unique=True,
+        nullable=True,
+    )
+    processed_file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    duration_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sample_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    channels: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    audio_codec: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    processing_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    processed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     user: Mapped["User"] = relationship(back_populates="media_files")

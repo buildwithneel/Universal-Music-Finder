@@ -6,8 +6,8 @@ import uuid
 from fastapi import APIRouter, File, UploadFile, status
 
 from app.dependencies import CurrentUserDep, DBSessionDep, SettingsDep, StorageDep
-from app.schemas.media import MediaDeleteResponse, MediaResponse
-from app.services import media_service
+from app.schemas.media import MediaDeleteResponse, MediaProcessResponse, MediaResponse
+from app.services import audio_service, media_service
 
 router = APIRouter(prefix="/media", tags=["Media"])
 
@@ -46,6 +46,46 @@ async def upload_media(
         storage=storage,
     )
     return MediaResponse.model_validate(media)
+
+
+@router.post(
+    "/{media_id}/process",
+    response_model=MediaProcessResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Extract and normalize media audio",
+    description=(
+        "Inspect an owned uploaded audio or video file with FFprobe, extract its audio "
+        "stream, and normalize it to 16,000 Hz mono signed 16-bit PCM WAV."
+    ),
+)
+def process_media(
+    media_id: uuid.UUID,
+    current_user: CurrentUserDep,
+    db: DBSessionDep,
+    settings: SettingsDep,
+    storage: StorageDep,
+) -> MediaProcessResponse:
+    """Run FFmpeg audio extraction/normalization on an owned uploaded media file."""
+    media, reencoded = audio_service.process_user_media_file(
+        db=db,
+        user=current_user,
+        media_id=media_id,
+        settings=settings,
+        storage=storage,
+    )
+    return MediaProcessResponse(
+        id=media.id,
+        original_filename=media.original_filename,
+        media_type=media.media_type,
+        upload_status=media.upload_status,
+        duration_seconds=media.duration_seconds,
+        sample_rate=media.sample_rate,
+        channels=media.channels,
+        audio_codec=media.audio_codec,
+        processed_file_size=media.processed_file_size,
+        processed_at=media.processed_at,
+        reencoded=reencoded,
+    )
 
 
 @router.get(

@@ -1,7 +1,8 @@
 """Safe filename sanitization and storage key generation utilities."""
 
-from pathlib import PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+import shutil
 import uuid
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
@@ -49,3 +50,27 @@ def generate_storage_key(
     """Generate an isolated UUID-based relative storage key (never using user input)."""
     normalized_ext = extension.lower() if extension.startswith(".") else f".{extension.lower()}"
     return f"{media_type}/{user_id.hex}/{uuid.uuid4().hex}{normalized_ext}"
+
+
+def generate_processed_storage_key(
+    *,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+) -> str:
+    """Generate a deterministic relative storage key for processed 16 kHz mono WAV output."""
+    return f"processed/{user_id.hex}/{media_id.hex}.wav"
+
+
+class TemporaryProcessingWorkspace:
+    """Context manager creating a unique temp directory and guaranteeing cleanup."""
+
+    def __init__(self, base_temp_dir: Path | str) -> None:
+        self.base_temp_dir = Path(base_temp_dir).resolve()
+        self.workspace_dir = self.base_temp_dir / uuid.uuid4().hex
+
+    def __enter__(self) -> Path:
+        self.workspace_dir.mkdir(parents=True, exist_ok=True)
+        return self.workspace_dir
+
+    def __exit__(self, exc_type: object, exc_val: object, exc_tb: object) -> None:
+        shutil.rmtree(self.workspace_dir, ignore_errors=True)
