@@ -43,6 +43,8 @@ class RecognitionResponse(BaseModel):
     total_segments: int | None = None
     processed_segments: int | None = None
     failed_segments: int | None = None
+    skipped_segments: int | None = None
+    analysis_metadata: dict[str, Any] | None = None
     error_code: str | None = None
     error_message: str | None = None
     recognized_at: datetime | None = None

@@ -74,7 +74,7 @@ def list_jobs(
         Query(alias="status"),
     ] = None,
     job_type: Annotated[
-        Literal["media_processing", "recognition", "full_pipeline"] | None,
+        Literal["media_processing", "recognition", "full_pipeline", "audio_analysis"] | None,
         Query(),
     ] = None,
 ) -> JobListResponse:

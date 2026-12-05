@@ -3,6 +3,8 @@
 from datetime import datetime, timezone
 import uuid
 
+from typing import Any
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -95,6 +97,7 @@ def recognize_media_file(
     settings: Settings,
     storage: StorageBackend,
     engine: RecognitionEngine,
+    segment_classifier: Any | None = None,
 ) -> Recognition:
     """Identify music across all segments of an owned processed MediaFile."""
     media = get_user_media_file(db=db, user=user, media_id=media_id)
@@ -144,6 +147,7 @@ def recognize_media_file(
                 wav_path=local_wav,
                 segments=segments,
                 timeline_offset_seconds=timeline_offset,
+                segment_classifier=segment_classifier,
             )
     except AppException as exc:
         recognition.status = "failed"
@@ -167,6 +171,8 @@ def recognize_media_file(
     recognition.total_segments = outcome.total_segments
     recognition.processed_segments = outcome.processed_segments
     recognition.failed_segments = outcome.failed_segments
+    recognition.skipped_segments = outcome.skipped_segments
+    recognition.analysis_metadata = outcome.classification_summary
     recognition.recognized_at = now
     recognition.error_code = None
     recognition.error_message = None

@@ -11,10 +11,11 @@ class JobCreateRequest(BaseModel):
     """Payload for scheduling a background media processing or recognition job."""
 
     media_id: uuid.UUID = Field(description="ID of an uploaded MediaFile owned by the user.")
-    job_type: Literal["media_processing", "recognition", "full_pipeline"] = Field(
+    job_type: Literal["media_processing", "recognition", "full_pipeline", "audio_analysis"] = Field(
         description=(
             "Job workflow type: 'media_processing' (FFmpeg + DSP preprocessing), "
-            "'recognition' (multi-segment recognition on processed media), or "
+            "'recognition' (multi-segment recognition on processed media), "
+            "'audio_analysis' (ML music/speech classification and segment embeddings), or "
             "'full_pipeline' (extract, preprocess, and recognize end-to-end)."
         )
     )

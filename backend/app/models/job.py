@@ -42,7 +42,7 @@ class Job(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="valid_job_status",
         ),
         CheckConstraint(
-            "job_type IN ('media_processing', 'recognition', 'full_pipeline')",
+            "job_type IN ('media_processing', 'recognition', 'full_pipeline', 'audio_analysis')",
             name="valid_job_type",
         ),
         Index("ix_jobs_user_created", "user_id", "created_at"),

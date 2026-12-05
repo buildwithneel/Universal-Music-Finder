@@ -16,6 +16,7 @@ def create_celery_app(settings: Settings | None = None) -> Celery:
         include=[
             "app.workers.media_tasks",
             "app.workers.recognition_tasks",
+            "app.workers.analysis_tasks",
             "app.workers.cleanup_tasks",
         ],
     )
@@ -45,6 +46,7 @@ def create_celery_app(settings: Settings | None = None) -> Celery:
         task_routes={
             "app.workers.media_tasks.*": {"queue": "media"},
             "app.workers.recognition_tasks.*": {"queue": "recognition"},
+            "app.workers.analysis_tasks.*": {"queue": "analysis"},
             "app.workers.cleanup_tasks.*": {"queue": "maintenance"},
         },
         task_default_queue="default",

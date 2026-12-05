@@ -79,6 +79,8 @@ class Recognition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     total_segments: Mapped[int | None] = mapped_column(Integer, nullable=True)
     processed_segments: Mapped[int | None] = mapped_column(Integer, nullable=True)
     failed_segments: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    skipped_segments: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    analysis_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     recognized_at: Mapped[datetime | None] = mapped_column(

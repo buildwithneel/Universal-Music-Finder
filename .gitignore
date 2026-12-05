@@ -34,10 +34,17 @@ Thumbs.db
 logs/
 *.log
 
-# Temporary uploads and local media storage
+# Temporary uploads, model weights, datasets, and local media storage
 storage/
 uploads/
 tmp/
 temp/
 .tmp/
 *.tmp
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.safetensors
+*.joblib
+datasets/

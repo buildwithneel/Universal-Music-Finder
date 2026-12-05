@@ -59,4 +59,6 @@ class MultiSegmentRecognitionOutcome:
     total_segments: int = 0
     processed_segments: int = 0
     failed_segments: int = 0
+    skipped_segments: int = 0
     fallback_used: bool = False
+    classification_summary: dict[str, Any] | None = None
