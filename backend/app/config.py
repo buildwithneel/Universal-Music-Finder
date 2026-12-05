@@ -1,0 +1,154 @@
+"""Application configuration managed via Pydantic Settings."""
+
+from functools import lru_cache
+import json
+from typing import Any, Literal
+from urllib.parse import quote_plus
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime settings loaded from environment variables and `.env`."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # Application metadata
+    app_name: str = "Universal Music Finder"
+    app_version: str = "0.1.0"
+    environment: Literal["development", "staging", "production", "test"] = "development"
+    debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+    log_level: str = "INFO"
+
+    # CORS settings for local frontend development
+    cors_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:3000",
+            "http://localhost:5173",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:5173",
+        ]
+    )
+
+    # Database and cache connections
+    database_url: SecretStr | None = None
+    postgres_host: str = "localhost"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
+    postgres_db: str = "music_finder"
+    postgres_user: str | None = None
+    postgres_password: SecretStr | None = None
+    db_echo: bool = False
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Music recognition provider secrets
+    audd_api_token: SecretStr | None = None
+
+    # Authentication / JWT
+    jwt_secret_key: SecretStr | None = None
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    access_token_expire_minutes: int = Field(default=15, ge=1, le=1440)
+    refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
+
+    # Media constraints and temporary storage
+    max_upload_size_mb: int = Field(default=100, ge=1, le=2048)
+    max_video_duration_seconds: int = Field(default=600, ge=1, le=7200)
+    temp_storage_dir: str = "/tmp/universal-music-finder"
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: Any) -> list[str]:
+        """Accept either a JSON array string, comma-separated string, or list."""
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                parsed = json.loads(stripped)
+                if not isinstance(parsed, list):
+                    raise ValueError("CORS_ORIGINS JSON value must be a list of strings")
+                return [str(origin).strip() for origin in parsed if str(origin).strip()]
+            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+        if isinstance(value, list):
+            return [str(origin).strip() for origin in value if str(origin).strip()]
+        raise ValueError("Invalid CORS_ORIGINS format")
+
+    @field_validator(
+        "audd_api_token",
+        "database_url",
+        "postgres_password",
+        "jwt_secret_key",
+        mode="before",
+    )
+    @classmethod
+    def normalize_optional_secret(cls, value: Any) -> Any:
+        """Treat empty string secret values as unset."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("log_level")
+    @classmethod
+    def validate_log_level(cls, value: str) -> str:
+        """Normalize and validate standard logging level names."""
+        normalized = value.strip().upper()
+        allowed = {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}
+        if normalized not in allowed:
+            raise ValueError(f"LOG_LEVEL must be one of {sorted(allowed)}")
+        return normalized
+
+    @property
+    def sqlalchemy_database_url(self) -> str | None:
+        """Return a SQLAlchemy Psycopg 3 PostgreSQL URL from settings, if configured."""
+        if self.database_url is not None:
+            raw_url = self.database_url.get_secret_value().strip()
+            if raw_url.startswith("postgres://"):
+                return "postgresql+psycopg://" + raw_url[len("postgres://") :]
+            if raw_url.startswith("postgresql://"):
+                return "postgresql+psycopg://" + raw_url[len("postgresql://") :]
+            return raw_url
+
+        if self.postgres_user and self.postgres_password is not None:
+            encoded_user = quote_plus(self.postgres_user)
+            encoded_password = quote_plus(self.postgres_password.get_secret_value())
+            return (
+                f"postgresql+psycopg://{encoded_user}:{encoded_password}"
+                f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+            )
+
+        return None
+
+    def get_jwt_secret(self) -> str:
+        """Return the configured JWT secret key or raise an informative error."""
+        if self.jwt_secret_key is None:
+            raise ValueError(
+                "JWT_SECRET_KEY is not configured. Set a strong random secret in backend/.env."
+            )
+        secret = self.jwt_secret_key.get_secret_value().strip()
+        if len(secret) < 32:
+            raise ValueError(
+                "JWT_SECRET_KEY must be at least 32 characters long for secure signing."
+            )
+        return secret
+
+    @property
+    def max_upload_size_bytes(self) -> int:
+        """Maximum allowed upload size in bytes."""
+        return self.max_upload_size_mb * 1024 * 1024
+
+    @property
+    def is_development(self) -> bool:
+        """Return True when running in the development environment."""
+        return self.environment == "development"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached Settings instance."""
+    return Settings()
