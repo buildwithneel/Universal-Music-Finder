@@ -30,6 +30,14 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
+# Frontend build artifacts & node dependencies
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+frontend/**/node_modules/
+frontend/**/dist/
+
 # Logs
 logs/
 *.log
