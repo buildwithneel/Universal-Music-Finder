@@ -13,6 +13,8 @@ from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.core.security import decode_token
 from app.database.session import get_db
 from app.models.user import User
+from app.recognition.registry import create_provider_registry
+from app.recognition.service import RecognitionEngine
 from app.services.storage_service import StorageBackend, get_storage_backend
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -71,3 +73,12 @@ def get_storage(settings: SettingsDep) -> StorageBackend:
 
 
 StorageDep = Annotated[StorageBackend, Depends(get_storage)]
+
+
+def get_recognition_engine(settings: SettingsDep) -> RecognitionEngine:
+    """Provide the configured provider-independent recognition engine."""
+    registry = create_provider_registry(settings)
+    return RecognitionEngine(registry=registry, settings=settings)
+
+
+RecognitionEngineDep = Annotated[RecognitionEngine, Depends(get_recognition_engine)]

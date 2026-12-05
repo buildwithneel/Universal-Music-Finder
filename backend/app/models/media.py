@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.recognition import Recognition
     from app.models.user import User
 
 
@@ -99,3 +100,7 @@ class MediaFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="media_files")
+    recognitions: Mapped[list["Recognition"]] = relationship(
+        back_populates="media_file",
+        passive_deletes=True,
+    )

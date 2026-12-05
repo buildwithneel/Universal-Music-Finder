@@ -23,11 +23,14 @@ class Song(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     title: Mapped[str] = mapped_column(String(500), nullable=False, index=True)
     artist: Mapped[str] = mapped_column(String(500), nullable=False, index=True)
     album: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    release_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    label: Mapped[str | None] = mapped_column(String(255), nullable=True)
     isrc: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     artwork_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     spotify_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     youtube_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     apple_music_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    song_link: Mapped[str | None] = mapped_column(String(2048), nullable=True)
 
     recognition_matches: Mapped[list["RecognitionMatch"]] = relationship(
         back_populates="song",

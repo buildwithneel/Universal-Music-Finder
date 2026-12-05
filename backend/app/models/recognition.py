@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 import uuid
 
-from sqlalchemy import CheckConstraint, Float, ForeignKey, Index, String, Text, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import (
@@ -18,6 +28,7 @@ from app.database.base import (
 
 if TYPE_CHECKING:
     from app.models.job import Job
+    from app.models.media import MediaFile
     from app.models.song import Song
     from app.models.user import User
 
@@ -29,6 +40,10 @@ class Recognition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("input_type IN ('upload', 'url')", name="valid_input_type"),
         CheckConstraint(
+            "status IN ('pending', 'processing', 'matched', 'no_match', 'failed')",
+            name="valid_recognition_status",
+        ),
+        CheckConstraint(
             "duration IS NULL OR duration >= 0",
             name="non_negative_duration",
         ),
@@ -38,6 +53,12 @@ class Recognition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    media_file_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("media_files.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
@@ -52,10 +73,17 @@ class Recognition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=False,
         index=True,
     )
+    provider: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     duration: Mapped[float | None] = mapped_column(Float, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recognized_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
     user: Mapped["User | None"] = relationship(back_populates="recognitions")
+    media_file: Mapped["MediaFile | None"] = relationship(back_populates="recognitions")
     matches: Mapped[list["RecognitionMatch"]] = relationship(
         back_populates="recognition",
         cascade="all, delete-orphan",
@@ -104,7 +132,14 @@ class RecognitionMatch(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     start_time: Mapped[float] = mapped_column(Float, nullable=False)
     end_time: Mapped[float | None] = mapped_column(Float, nullable=True)
     provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    provider_track_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        index=True,
+    )
+    timecode: Mapped[str | None] = mapped_column(String(32), nullable=True)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    external_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
     recognition: Mapped["Recognition"] = relationship(back_populates="matches")
     song: Mapped["Song"] = relationship(back_populates="recognition_matches")

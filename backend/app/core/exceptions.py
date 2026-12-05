@@ -170,7 +170,7 @@ class ServiceUnavailableException(AppException):
 
 
 class GatewayTimeoutException(AppException):
-    """Raised when a media processing subprocess exceeds its execution timeout."""
+    """Raised when a media processing or external provider call times out."""
 
     def __init__(
         self,
@@ -181,6 +181,23 @@ class GatewayTimeoutException(AppException):
         super().__init__(
             message=message,
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            error_code=error_code,
+            details=details,
+        )
+
+
+class BadGatewayException(AppException):
+    """Raised when an external recognition provider returns an authentication or upstream error."""
+
+    def __init__(
+        self,
+        message: str = "External provider request failed",
+        error_code: str = "BAD_GATEWAY",
+        details: Any | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_502_BAD_GATEWAY,
             error_code=error_code,
             details=details,
         )
