@@ -150,6 +150,7 @@ def readiness_check(db: DBSessionDep, settings: SettingsDep) -> ReadinessRespons
             "database": "up" if db_ok else "down",
             "redis": "up" if redis_ok else "down",
             "ffmpeg": "available" if (ffmpeg_ok and ffprobe_ok) else "missing",
+            "storage": settings.storage_backend,
         },
         capabilities={
             "recognition_providers": {

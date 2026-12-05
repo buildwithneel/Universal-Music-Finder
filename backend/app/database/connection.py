@@ -24,11 +24,20 @@ def get_database_url() -> str:
 def get_engine() -> Engine:
     """Create and cache a reusable SQLAlchemy engine without connecting at import time."""
     settings = get_settings()
-    return create_engine(
-        get_database_url(),
-        pool_pre_ping=True,
-        echo=settings.db_echo,
-    )
+    db_url = get_database_url()
+    engine_kwargs: dict[str, object] = {
+        "pool_pre_ping": True,
+        "echo": settings.db_echo,
+    }
+    if not db_url.startswith("sqlite"):
+        engine_kwargs.update(
+            {
+                "pool_size": settings.db_pool_size,
+                "max_overflow": settings.db_max_overflow,
+                "pool_recycle": 300,
+            }
+        )
+    return create_engine(db_url, **engine_kwargs)
 
 
 @lru_cache

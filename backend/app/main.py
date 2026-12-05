@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.api.router import api_router
-from app.config import get_settings
+from app.config import get_settings, validate_production_configuration
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
 from app.core.middleware import SecurityHeadersMiddleware
@@ -31,6 +31,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Manage application startup and shutdown lifecycle events."""
     settings = get_settings()
     logger = get_logger("main")
+    for warning in validate_production_configuration(settings):
+        logger.warning(warning)
     logger.info(
         "Starting %s v%s in %s environment",
         settings.app_name,
@@ -46,13 +48,14 @@ def create_application() -> FastAPI:
     settings = get_settings()
     setup_logging(log_level=settings.log_level)
 
+    docs_enabled = settings.expose_api_docs
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
         debug=settings.debug,
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
         lifespan=lifespan,
     )
 

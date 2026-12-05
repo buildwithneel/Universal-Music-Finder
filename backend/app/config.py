@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: Literal["development", "staging", "production", "test"] = "development"
     debug: bool = False
+    expose_api_docs: bool = True
     api_v1_prefix: str = "/api/v1"
     log_level: str = "INFO"
 
@@ -45,6 +46,8 @@ class Settings(BaseSettings):
     postgres_user: str | None = None
     postgres_password: SecretStr | None = None
     db_echo: bool = False
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=5, ge=0, le=50)
     redis_url: str = "redis://localhost:6379/0"
     redis_password: SecretStr | None = None
 
@@ -89,14 +92,22 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=15, ge=1, le=1440)
     refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
 
-    # Media constraints and local storage
+    # Media constraints and local / S3-compatible object storage
     max_upload_size_mb: int = Field(default=100, ge=1, le=2048)
     max_video_duration_seconds: int = Field(default=600, ge=1, le=7200)
     max_media_duration_seconds: int = Field(default=600, ge=1, le=7200)
     temp_storage_dir: str = "./storage/tmp"
-    storage_backend: Literal["local"] = "local"
+    storage_backend: Literal["local", "s3"] = "local"
     media_storage_dir: str = "./storage/uploads"
     upload_chunk_size_bytes: int = Field(default=1048576, ge=4096, le=16777216)
+    s3_bucket_name: str | None = None
+    s3_endpoint_url: str | None = None
+    s3_region: str = "auto"
+    s3_access_key_id: SecretStr | None = None
+    s3_secret_access_key: SecretStr | None = None
+    s3_key_prefix: str = "umf"
+    s3_force_path_style: bool = True
+    allow_local_storage_in_production: bool = False
 
     # FFmpeg media processing settings
     ffmpeg_path: str = "ffmpeg"
@@ -224,6 +235,10 @@ class Settings(BaseSettings):
         "ml_embedding_weights_path",
         "spotify_client_id",
         "spotify_client_secret",
+        "s3_bucket_name",
+        "s3_endpoint_url",
+        "s3_access_key_id",
+        "s3_secret_access_key",
         mode="before",
     )
     @classmethod
@@ -320,3 +335,62 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return a cached Settings instance."""
     return Settings()
+
+
+def validate_production_configuration(settings: Settings) -> list[str]:
+    """Validate mandatory security and persistence settings for production deployments."""
+    warnings: list[str] = []
+    if settings.environment != "production":
+        return warnings
+
+    if settings.debug:
+        raise ValueError("DEBUG must be false when ENVIRONMENT=production.")
+
+    jwt_secret = settings.get_jwt_secret()
+    if "replace_with" in jwt_secret.lower() or "dev" in jwt_secret.lower() and len(set(jwt_secret)) < 8:
+        raise ValueError("JWT_SECRET_KEY appears to be a placeholder; set a strong random secret.")
+
+    db_url = settings.sqlalchemy_database_url
+    if not db_url:
+        raise ValueError("DATABASE_URL (or POSTGRES_* credentials) must be configured in production.")
+    if db_url.startswith("sqlite"):
+        raise ValueError("SQLite is not supported in production; configure managed PostgreSQL.")
+
+    if "*" in settings.cors_origins:
+        raise ValueError("CORS_ORIGINS must list explicit frontend origins in production, never '*'.")
+
+    if settings.storage_backend == "s3":
+        missing = [
+            name
+            for name, val in (
+                ("S3_BUCKET_NAME", settings.s3_bucket_name),
+                (
+                    "S3_ACCESS_KEY_ID",
+                    settings.s3_access_key_id.get_secret_value()
+                    if settings.s3_access_key_id
+                    else None,
+                ),
+                (
+                    "S3_SECRET_ACCESS_KEY",
+                    settings.s3_secret_access_key.get_secret_value()
+                    if settings.s3_secret_access_key
+                    else None,
+                ),
+            )
+            if not val or not val.strip()
+        ]
+        if missing:
+            raise ValueError(
+                f"STORAGE_BACKEND=s3 requires: {', '.join(missing)}"
+            )
+    elif not settings.allow_local_storage_in_production:
+        raise ValueError(
+            "Local filesystem storage is ephemeral on cloud containers; configure STORAGE_BACKEND=s3 "
+            "or set ALLOW_LOCAL_STORAGE_IN_PRODUCTION=true for single-node testing."
+        )
+    else:
+        warnings.append(
+            "ALLOW_LOCAL_STORAGE_IN_PRODUCTION=true is active; uploaded media is ephemeral across restarts."
+        )
+
+    return warnings
