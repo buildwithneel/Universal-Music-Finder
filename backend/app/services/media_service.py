@@ -119,6 +119,8 @@ def delete_user_media_file(
     storage_keys = [media.storage_key]
     if media.processed_storage_key:
         storage_keys.append(media.processed_storage_key)
+    if media.preprocessed_storage_key:
+        storage_keys.append(media.preprocessed_storage_key)
 
     db.delete(media)
     db.commit()

@@ -111,6 +111,14 @@ def recognize_media_file(
             error_code="PROCESSED_AUDIO_MISSING",
         )
 
+    use_preprocessed = bool(
+        media.preprocessed_storage_key and storage.exists(media.preprocessed_storage_key)
+    )
+    active_storage_key = (
+        media.preprocessed_storage_key if use_preprocessed else media.processed_storage_key
+    )
+    timeline_offset = float(media.trim_offset_seconds or 0.0) if use_preprocessed else 0.0
+
     recognition = Recognition(
         user_id=user.id,
         media_file_id=media.id,
@@ -126,7 +134,7 @@ def recognize_media_file(
     try:
         with TemporaryProcessingWorkspace(settings.temp_storage_dir) as workspace:
             local_wav = workspace / "normalized.wav"
-            storage.materialize_to_path(media.processed_storage_key, local_wav)
+            storage.materialize_to_path(active_storage_key, local_wav)
 
             segments = plan_segments_for_wav(local_wav, settings)
             recognition.total_segments = len(segments)
@@ -135,6 +143,7 @@ def recognize_media_file(
             outcome = engine.recognize_segments(
                 wav_path=local_wav,
                 segments=segments,
+                timeline_offset_seconds=timeline_offset,
             )
     except AppException as exc:
         recognition.status = "failed"

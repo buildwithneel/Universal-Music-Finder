@@ -17,12 +17,13 @@ from sqlalchemy import (
     String,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.job import Job
     from app.models.recognition import Recognition
     from app.models.user import User
 
@@ -99,8 +100,23 @@ class MediaFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=True,
     )
 
+    # Advanced DSP audio preprocessing metadata (Step 9)
+    preprocessed_storage_key: Mapped[str | None] = mapped_column(
+        String(512),
+        unique=True,
+        nullable=True,
+    )
+    preprocessed_file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    trim_offset_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    preprocessing_metadata: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
     user: Mapped["User"] = relationship(back_populates="media_files")
     recognitions: Mapped[list["Recognition"]] = relationship(
         back_populates="media_file",
+        passive_deletes=True,
+    )
+    jobs: Mapped[list["Job"]] = relationship(
+        back_populates="media_file",
+        cascade="all, delete-orphan",
         passive_deletes=True,
     )

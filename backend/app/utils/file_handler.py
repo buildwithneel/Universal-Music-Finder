@@ -61,6 +61,15 @@ def generate_processed_storage_key(
     return f"processed/{user_id.hex}/{media_id.hex}.wav"
 
 
+def generate_preprocessed_storage_key(
+    *,
+    user_id: uuid.UUID,
+    media_id: uuid.UUID,
+) -> str:
+    """Generate a deterministic relative storage key for DSP-preprocessed WAV output."""
+    return f"preprocessed/{user_id.hex}/{media_id.hex}.wav"
+
+
 class TemporaryProcessingWorkspace:
     """Context manager creating a unique temp directory and guaranteeing cleanup."""
 

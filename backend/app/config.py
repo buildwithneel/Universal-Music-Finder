@@ -46,6 +46,18 @@ class Settings(BaseSettings):
     postgres_password: SecretStr | None = None
     db_echo: bool = False
     redis_url: str = "redis://localhost:6379/0"
+    redis_password: SecretStr | None = None
+
+    # Celery background processing configuration
+    celery_broker_url: SecretStr | None = None
+    celery_result_backend: SecretStr | None = None
+    celery_task_always_eager: bool = False
+    celery_task_soft_time_limit_seconds: int = Field(default=300, ge=10, le=3600)
+    celery_task_time_limit_seconds: int = Field(default=360, ge=15, le=3900)
+    celery_worker_concurrency: int = Field(default=2, ge=1, le=32)
+    celery_max_retries: int = Field(default=3, ge=0, le=10)
+    celery_retry_backoff_seconds: int = Field(default=5, ge=1, le=300)
+    celery_broker_connect_timeout_seconds: float = Field(default=3.0, ge=0.5, le=30.0)
 
     # Music recognition providers & fallback configuration
     audd_api_token: SecretStr | None = None
@@ -96,6 +108,18 @@ class Settings(BaseSettings):
     target_audio_channels: int = Field(default=1, ge=1, le=2)
     target_audio_codec: str = "pcm_s16le"
 
+    # Advanced audio preprocessing configuration (Step 9)
+    preprocessing_enabled: bool = True
+    preprocessing_target_sample_rate: int = Field(default=16000, ge=8000, le=48000)
+    preprocessing_target_channels: int = Field(default=1, ge=1, le=2)
+    preprocessing_peak_normalize: bool = True
+    preprocessing_target_peak_dbfs: float = Field(default=-1.0, ge=-12.0, le=-0.1)
+    preprocessing_trim_silence: bool = True
+    preprocessing_silence_threshold_db: float = Field(default=-45.0, ge=-80.0, le=-10.0)
+    preprocessing_min_remaining_duration_seconds: float = Field(default=1.0, ge=0.2, le=30.0)
+    preprocessing_highpass_hz: float | None = Field(default=None, ge=20.0, le=500.0)
+    preprocessing_lowpass_hz: float | None = Field(default=None, ge=2000.0, le=20000.0)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: Any) -> list[str]:
@@ -123,6 +147,11 @@ class Settings(BaseSettings):
         "database_url",
         "postgres_password",
         "jwt_secret_key",
+        "redis_password",
+        "celery_broker_url",
+        "celery_result_backend",
+        "preprocessing_highpass_hz",
+        "preprocessing_lowpass_hz",
         mode="before",
     )
     @classmethod
@@ -175,6 +204,29 @@ class Settings(BaseSettings):
                 "JWT_SECRET_KEY must be at least 32 characters long for secure signing."
             )
         return secret
+
+    @property
+    def resolved_redis_url(self) -> str:
+        """Return Redis URL injecting REDIS_PASSWORD when configured without embedded auth."""
+        if self.redis_password is not None and "@" not in self.redis_url:
+            scheme, rest = self.redis_url.split("://", 1)
+            encoded_pw = quote_plus(self.redis_password.get_secret_value())
+            return f"{scheme}://:{encoded_pw}@{rest}"
+        return self.redis_url
+
+    @property
+    def resolved_celery_broker_url(self) -> str:
+        """Return Celery broker URL, defaulting to resolved_redis_url."""
+        if self.celery_broker_url is not None:
+            return self.celery_broker_url.get_secret_value().strip()
+        return self.resolved_redis_url
+
+    @property
+    def resolved_celery_result_backend(self) -> str:
+        """Return Celery result backend URL, defaulting to resolved_redis_url."""
+        if self.celery_result_backend is not None:
+            return self.celery_result_backend.get_secret_value().strip()
+        return self.resolved_redis_url
 
     @property
     def max_upload_size_bytes(self) -> int:

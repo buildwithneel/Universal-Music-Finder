@@ -10,12 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.audio.extractor import check_ffmpeg_tools, probe_media_file
 from app.audio.normalizer import normalize_to_wav
+from app.audio.preprocessor import preprocess_audio_file
 from app.config import Settings
 from app.core.exceptions import (
     AppException,
     ConflictException,
     NotFoundException,
     ServiceUnavailableException,
+    ValidationException,
 )
 from app.core.logging import get_logger
 from app.models.media import MediaFile
@@ -24,6 +26,7 @@ from app.services.media_service import get_user_media_file
 from app.services.storage_service import StorageBackend
 from app.utils.file_handler import (
     TemporaryProcessingWorkspace,
+    generate_preprocessed_storage_key,
     generate_processed_storage_key,
 )
 
@@ -184,3 +187,60 @@ def process_user_media_file(
         raise
     finally:
         semaphore.release()
+
+
+def preprocess_user_media_file(
+    *,
+    db: Session,
+    user: User,
+    media_id: uuid.UUID,
+    settings: Settings,
+    storage: StorageBackend,
+) -> MediaFile:
+    """Run non-destructive DSP preprocessing on a processed media file (idempotent)."""
+    media = get_user_media_file(db=db, user=user, media_id=media_id)
+
+    if media.upload_status != "processed" or not media.processed_storage_key:
+        raise ValidationException(
+            message="Media file must be extracted before preprocessing",
+            error_code="MEDIA_NOT_PROCESSED",
+        )
+
+    if not settings.preprocessing_enabled:
+        return media
+
+    # Avoid repeated preprocessing when valid artifact already exists
+    if media.preprocessed_storage_key and storage.exists(media.preprocessed_storage_key):
+        return media
+
+    if not storage.exists(media.processed_storage_key):
+        raise NotFoundException(
+            message="Processed audio file is missing from storage",
+            error_code="PROCESSED_AUDIO_MISSING",
+        )
+
+    preprocessed_key = generate_preprocessed_storage_key(
+        user_id=user.id,
+        media_id=media.id,
+    )
+
+    with TemporaryProcessingWorkspace(settings.temp_storage_dir) as workspace:
+        src_wav = workspace / "extracted.wav"
+        dst_wav = workspace / "preprocessed.wav"
+        storage.materialize_to_path(media.processed_storage_key, src_wav)
+
+        result = preprocess_audio_file(src_wav, dst_wav, settings=settings)
+        stored = storage.save_from_path(
+            src_path=result.output_path,
+            storage_key=preprocessed_key,
+            max_bytes=settings.max_processed_audio_size_bytes,
+            chunk_size=settings.upload_chunk_size_bytes,
+        )
+
+    media.preprocessed_storage_key = stored.storage_key
+    media.preprocessed_file_size = stored.size_bytes
+    media.trim_offset_seconds = result.trim_offset_seconds
+    media.preprocessing_metadata = result.to_metadata_dict()
+    db.commit()
+    db.refresh(media)
+    return media
