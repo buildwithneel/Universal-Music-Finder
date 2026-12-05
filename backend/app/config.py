@@ -47,8 +47,29 @@ class Settings(BaseSettings):
     db_echo: bool = False
     redis_url: str = "redis://localhost:6379/0"
 
-    # Music recognition provider secrets
+    # Music recognition providers & fallback configuration
     audd_api_token: SecretStr | None = None
+    audd_api_url: str = "https://api.audd.io/"
+    audd_max_clip_seconds: float = Field(default=15.0, gt=0, le=30.0)
+    acrcloud_host: str | None = None
+    acrcloud_access_key: SecretStr | None = None
+    acrcloud_access_secret: SecretStr | None = None
+    acrcloud_endpoint: str = "/v1/identify"
+    acrcloud_max_clip_seconds: float = Field(default=15.0, gt=0, le=30.0)
+    recognition_timeout_seconds: float = Field(default=15.0, ge=1.0, le=120.0)
+    recognition_sample_duration_seconds: int = Field(default=15, ge=5, le=60)
+    primary_recognition_provider: Literal["audd", "acrcloud"] = "audd"
+    secondary_recognition_provider: Literal["audd", "acrcloud"] | None = "acrcloud"
+    recognition_fallback_enabled: bool = True
+
+    # Multi-segment recognition pipeline configuration
+    segment_window_seconds: float = Field(default=15.0, gt=0, le=60.0)
+    segment_overlap_seconds: float = Field(default=3.0, ge=0.0, le=30.0)
+    segment_interval_seconds: float | None = Field(default=None, gt=0, le=300.0)
+    min_segment_duration_seconds: float = Field(default=1.0, gt=0, le=15.0)
+    max_recognition_segments: int = Field(default=60, ge=1, le=240)
+    max_concurrent_recognition_requests: int = Field(default=3, ge=1, le=16)
+    recognition_dedup_gap_seconds: float = Field(default=5.0, ge=0.0, le=60.0)
 
     # Authentication / JWT
     jwt_secret_key: SecretStr | None = None
@@ -95,6 +116,10 @@ class Settings(BaseSettings):
 
     @field_validator(
         "audd_api_token",
+        "acrcloud_host",
+        "acrcloud_access_key",
+        "acrcloud_access_secret",
+        "secondary_recognition_provider",
         "database_url",
         "postgres_password",
         "jwt_secret_key",
