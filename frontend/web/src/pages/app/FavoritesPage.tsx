@@ -82,7 +82,7 @@ export function FavoritesPage() {
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder="Filter current page by title or artist…"
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-base sm:text-sm text-slate-900 placeholder:text-slate-400"
             />
           </div>
           <select
@@ -92,7 +92,7 @@ export function FavoritesPage() {
               setOffset(0);
               setSortOrder(e.target.value as 'newest' | 'oldest');
             }}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-800"
           >
             <option value="newest">Newest saved first</option>
             <option value="oldest">Oldest saved first</option>

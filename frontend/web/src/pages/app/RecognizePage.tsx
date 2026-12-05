@@ -19,6 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/Input';
 import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/contexts/ToastContext';
+import { useOnlineStatus } from '@/hooks/usePwa';
 import { extractNormalizedError } from '@/lib/apiClient';
 import { env } from '@/lib/env';
 import { mediaService } from '@/services/mediaService';
@@ -59,6 +60,7 @@ export function RecognizePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const isOnline = useOnlineStatus();
 
   const {
     register: registerUrl,
@@ -248,14 +250,17 @@ export function RecognizePage() {
                   Supported: {SUPPORTED_MEDIA_EXTENSIONS.join(', ')} (max {env.maxUploadSizeMb} MB)
                 </CardDescription>
               </div>
-              <div className="inline-flex items-center gap-2 text-xs">
-                <span className="font-medium text-slate-600">Execution:</span>
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2 text-xs">
+                <label htmlFor="pipeline-mode-select" className="font-medium text-slate-600">
+                  Execution:
+                </label>
                 <select
+                  id="pipeline-mode-select"
                   aria-label="Pipeline execution mode"
                   value={pipelineMode}
                   onChange={(e) => setPipelineMode(e.target.value as PipelineMode)}
                   disabled={isBusy}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                  className="min-h-[44px] sm:min-h-[34px] w-full sm:w-auto rounded-xl sm:rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-base sm:text-xs font-medium text-slate-800"
                 >
                   <option value="background">Background Worker (Celery + Progress)</option>
                   <option value="direct">Direct Synchronous API</option>
@@ -283,10 +288,10 @@ export function RecognizePage() {
                 <UploadCloud className="h-6 w-6" aria-hidden="true" />
               </div>
               <p className="mt-3 text-sm font-semibold text-slate-900">
-                Drag and drop your media file here, or browse from device
+                Tap to choose an audio/video file, or drag &amp; drop here
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Audio &amp; video files verified via extension + signature check
+                Mobile recordings, voice memos, MP3, WAV, M4A, AAC, FLAC, OGG, MP4, MOV &amp; WebM
               </p>
               <input
                 ref={fileInputRef}
@@ -405,11 +410,19 @@ export function RecognizePage() {
               </div>
             )}
 
+            {!isOnline && (
+              <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                Network offline: audio uploads and recognition require an active connection. Reconnect
+                before starting upload.
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="button"
-                disabled={!selectedFile || isBusy}
+                disabled={!selectedFile || isBusy || !isOnline}
                 isLoading={isBusy}
+                className="w-full sm:w-auto"
                 onClick={() => void runRecognitionFlow()}
               >
                 Start Recognition

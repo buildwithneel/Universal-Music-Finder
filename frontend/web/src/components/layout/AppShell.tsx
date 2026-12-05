@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   AudioWaveform,
   ChevronDown,
+  Download,
   Heart,
   History,
   LayoutDashboard,
@@ -12,18 +13,20 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { PwaBanners } from '@/components/common/PwaBanners';
 import { BrandLogo } from '@/components/common/StateViews';
 import { DropdownMenu } from '@/components/ui/DropdownMenu';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { usePwaInstall } from '@/hooks/usePwa';
 import { cn } from '@/utils/format';
 
 const SIDEBAR_ITEMS = [
-  { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'Recognize Audio', to: '/recognize', icon: AudioWaveform },
-  { label: 'History', to: '/history', icon: History },
-  { label: 'Favorites', to: '/favorites', icon: Heart },
-  { label: 'Profile & Settings', to: '/settings', icon: Settings },
+  { label: 'Dashboard', shortLabel: 'Home', to: '/dashboard', icon: LayoutDashboard },
+  { label: 'Recognize Audio', shortLabel: 'Recognize', to: '/recognize', icon: AudioWaveform },
+  { label: 'History', shortLabel: 'History', to: '/history', icon: History },
+  { label: 'Favorites', shortLabel: 'Favorites', to: '/favorites', icon: Heart },
+  { label: 'Profile & Settings', shortLabel: 'Settings', to: '/settings', icon: Settings },
 ];
 
 const BREADCRUMB_LABELS: Record<string, string> = {
@@ -40,6 +43,7 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, logout } = useAuth();
   const { showToast } = useToast();
+  const { canInstall, promptInstall } = usePwaInstall();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -55,6 +59,12 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-surface-page">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-brand-600 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-elevated"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
         <div className="flex h-16 items-center border-b border-slate-100 px-5">
@@ -113,12 +123,12 @@ export function AppShell() {
                 type="button"
                 aria-label="Close sidebar"
                 onClick={() => setSidebarOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav aria-label="Mobile workspace navigation" className="mt-4 space-y-1">
+            <nav aria-label="Mobile workspace navigation" className="mt-4 flex-1 space-y-1">
               {SIDEBAR_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -128,7 +138,7 @@ export function AppShell() {
                     onClick={() => setSidebarOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium',
+                        'flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium',
                         isActive
                           ? 'bg-brand-50 text-brand-700'
                           : 'text-slate-600 hover:bg-slate-100',
@@ -141,6 +151,19 @@ export function AppShell() {
                 );
               })}
             </nav>
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  void promptInstall();
+                }}
+                className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Install App
+              </button>
+            )}
           </aside>
         </div>
       )}
@@ -153,23 +176,23 @@ export function AppShell() {
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open workspace navigation"
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
-              <Link to="/dashboard" className="text-slate-500 hover:text-slate-900">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+              <Link to="/dashboard" className="hidden text-slate-500 hover:text-slate-900 sm:inline">
                 Workspace
               </Link>
-              <span className="text-slate-300" aria-hidden="true">/</span>
-              <span className="font-semibold text-slate-900">{sectionLabel}</span>
+              <span className="hidden text-slate-300 sm:inline" aria-hidden="true">/</span>
+              <span className="truncate font-semibold text-slate-900">{sectionLabel}</span>
             </nav>
           </div>
 
           <DropdownMenu
             trigger={
-              <span className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <span className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 <User className="h-4 w-4 text-slate-500" aria-hidden="true" />
                 <span className="hidden max-w-[140px] truncate sm:inline">
                   {user?.full_name || user?.email}
@@ -178,6 +201,15 @@ export function AppShell() {
               </span>
             }
             items={[
+              ...(canInstall
+                ? [
+                    {
+                      label: 'Install App',
+                      icon: <Download className="h-4 w-4" aria-hidden="true" />,
+                      onClick: () => void promptInstall(),
+                    },
+                  ]
+                : []),
               {
                 label: 'Profile & Settings',
                 icon: <Settings className="h-4 w-4" aria-hidden="true" />,
@@ -193,10 +225,38 @@ export function AppShell() {
           />
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <PwaBanners />
+        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
           <Outlet />
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Bottom workspace navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-sm pb-safe lg:hidden"
+      >
+        <div className="grid grid-cols-5">
+          {SIDEBAR_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors',
+                    isActive ? 'text-brand-600' : 'text-slate-500 hover:text-slate-900',
+                  )
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{item.shortLabel}</span>
+              </NavLink>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

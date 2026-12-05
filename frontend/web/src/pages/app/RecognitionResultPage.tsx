@@ -188,8 +188,8 @@ export function RecognitionResultPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             History
           </Button>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          <div className="min-w-0">
+            <h1 className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               {rec.original_filename || 'Recognition Result'}
             </h1>
             <p className="text-xs text-slate-500">

@@ -103,7 +103,7 @@ export function HistoryPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search title or artist…"
-                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-base sm:text-sm text-slate-900 placeholder:text-slate-400"
               />
             </div>
 
@@ -114,7 +114,7 @@ export function HistoryPage() {
                 setOffset(0);
                 setStatusFilter(e.target.value as RecognitionStatus | '');
               }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 md:col-span-2"
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-800 md:col-span-2"
             >
               <option value="">All statuses</option>
               <option value="matched">Matched</option>
@@ -130,7 +130,7 @@ export function HistoryPage() {
                 setOffset(0);
                 setSortOrder(e.target.value as 'newest' | 'oldest');
               }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 md:col-span-2"
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-800 md:col-span-2"
             >
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
@@ -144,7 +144,7 @@ export function HistoryPage() {
                 setOffset(0);
                 setDateFrom(e.target.value);
               }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 md:col-span-2"
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-800 md:col-span-2"
             />
             <input
               type="date"
@@ -154,7 +154,7 @@ export function HistoryPage() {
                 setOffset(0);
                 setDateTo(e.target.value);
               }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 md:col-span-2"
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-800 md:col-span-2"
             />
 
             <div className="flex gap-2 md:col-span-12">
