@@ -107,7 +107,7 @@ class MetadataCache:
         client = self._get_redis()
         if client is not None:
             try:
-                client.setex(key, ttl, json.dumps(serialized))
+                client.set(key, json.dumps(serialized), ex=ttl)
             except (RedisError, OSError, ValueError):
                 pass
 
