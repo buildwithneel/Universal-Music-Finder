@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, status
 
+from app.core.rate_limit import rate_limit_dependency
 from app.dependencies import CurrentUserDep, DBSessionDep, SettingsDep
 from app.schemas.auth import (
     AuthResponse,
@@ -22,6 +23,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
     "/register",
     response_model=AuthResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit_dependency("auth_register")],
     summary="Register a new user account",
 )
 def register(
@@ -41,6 +43,7 @@ def register(
     "/login",
     response_model=AuthResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[rate_limit_dependency("auth_login")],
     summary="Authenticate with email and password",
 )
 def login(
@@ -60,6 +63,7 @@ def login(
     "/refresh",
     response_model=TokenResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[rate_limit_dependency("auth_refresh")],
     summary="Rotate refresh token and issue new access token",
 )
 def refresh(

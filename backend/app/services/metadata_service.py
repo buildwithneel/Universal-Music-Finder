@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.core.cache import AppCache, get_app_cache
 from app.core.exceptions import NotFoundException
 from app.core.logging import get_logger
 from app.metadata.base import (
@@ -361,6 +362,9 @@ class MetadataEnrichmentService:
 
         db.commit()
         db.refresh(song)
+        get_app_cache(self._settings).delete(
+            AppCache.song_key(self._settings.cache_key_prefix, song.id)
+        )
         return song, cache_hit, errors
 
 

@@ -144,6 +144,26 @@ class Settings(BaseSettings):
     ml_similarity_default_threshold: float = Field(default=0.70, ge=-1.0, le=1.0)
     ml_similarity_max_limit: int = Field(default=50, ge=1, le=200)
 
+    # API Rate Limiting, Caching & Security Hardening (Steps 14 & 15)
+    rate_limit_enabled: bool = True
+    rate_limit_key_prefix: str = "umf:rl:v1"
+    rate_limit_window_seconds: int = Field(default=60, ge=10, le=3600)
+    rate_limit_auth_login_limit: int = Field(default=10, ge=1, le=1000)
+    rate_limit_auth_register_limit: int = Field(default=10, ge=1, le=1000)
+    rate_limit_auth_refresh_limit: int = Field(default=20, ge=1, le=2000)
+    rate_limit_upload_limit: int = Field(default=15, ge=1, le=2000)
+    rate_limit_recognition_limit: int = Field(default=20, ge=1, le=2000)
+    rate_limit_analysis_limit: int = Field(default=20, ge=1, le=2000)
+    rate_limit_default_limit: int = Field(default=120, ge=1, le=10000)
+    trusted_proxy_ips: list[str] = Field(default_factory=list)
+    cache_enabled: bool = True
+    cache_key_prefix: str = "umf"
+    cache_song_ttl_seconds: int = Field(default=300, ge=10, le=86400)
+    cache_recognition_ttl_seconds: int = Field(default=120, ge=10, le=3600)
+    cache_history_ttl_seconds: int = Field(default=60, ge=10, le=3600)
+    cache_favorites_ttl_seconds: int = Field(default=60, ge=10, le=3600)
+    security_hsts_enabled: bool = False
+
     # Song Metadata Enrichment (Step 12)
     metadata_enrichment_enabled: bool = True
     metadata_async_enrichment_on_recognition: bool = True
@@ -167,7 +187,7 @@ class Settings(BaseSettings):
     apple_music_storefront: str = "us"
     apple_music_search_url: str = "https://itunes.apple.com"
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "trusted_proxy_ips", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: Any) -> list[str]:
         """Accept either a JSON array string, comma-separated string, or list."""
