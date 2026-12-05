@@ -11,6 +11,7 @@ from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.favorite import Favorite
+    from app.models.media import MediaFile
     from app.models.recognition import Recognition
     from app.models.refresh_token import RefreshToken
 
@@ -51,6 +52,11 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         passive_deletes=True,
     )
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    media_files: Mapped[list["MediaFile"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,

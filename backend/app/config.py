@@ -56,10 +56,13 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=15, ge=1, le=1440)
     refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
 
-    # Media constraints and temporary storage
+    # Media constraints and local storage
     max_upload_size_mb: int = Field(default=100, ge=1, le=2048)
     max_video_duration_seconds: int = Field(default=600, ge=1, le=7200)
     temp_storage_dir: str = "/tmp/universal-music-finder"
+    storage_backend: Literal["local"] = "local"
+    media_storage_dir: str = "./storage/uploads"
+    upload_chunk_size_bytes: int = Field(default=1048576, ge=4096, le=16777216)
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -13,6 +13,7 @@ from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.core.security import decode_token
 from app.database.session import get_db
 from app.models.user import User
+from app.services.storage_service import StorageBackend, get_storage_backend
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -62,3 +63,11 @@ def get_current_user(
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+def get_storage(settings: SettingsDep) -> StorageBackend:
+    """Provide the configured media storage backend dependency."""
+    return get_storage_backend(settings)
+
+
+StorageDep = Annotated[StorageBackend, Depends(get_storage)]

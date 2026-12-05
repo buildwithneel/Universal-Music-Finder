@@ -23,7 +23,9 @@ ENV/
 .coverage
 htmlcov/
 
-# Logs and temporary files
+# Logs, temporary files, and local media storage
+storage/
+uploads/
 logs/
 *.log
 tmp/
