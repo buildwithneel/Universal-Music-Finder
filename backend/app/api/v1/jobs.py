@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter, Query, status
 
+from app.core.rate_limit import rate_limit_dependency
 from app.dependencies import CurrentUserDep, DBSessionDep
 from app.schemas.job import JobCreateRequest, JobListResponse, JobResponse
 from app.services import job_service
@@ -16,6 +17,7 @@ router = APIRouter(prefix="/jobs", tags=["Jobs"])
     "",
     response_model=JobResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[rate_limit_dependency("expensive_analysis")],
     summary="Queue a background processing or recognition job",
     description=(
         "Schedule a Celery background job (`media_processing`, `recognition`, or "

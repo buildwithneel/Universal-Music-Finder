@@ -2,12 +2,15 @@
 
 from collections.abc import Generator
 from pathlib import Path
+import uuid
 
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from app.core.cache import clear_shared_caches
+from app.core.rate_limit import clear_rate_limiter_state
 from app.database.connection import get_engine
 from app.database.session import get_db
 from app.dependencies import get_app_settings
@@ -57,11 +60,16 @@ def isolated_settings(
     media_tmp_dir: Path,
     processing_tmp_dir: Path,
 ) -> Settings:
-    """Provide settings pointed at per-test temporary storage and processing dirs."""
+    """Provide settings pointed at per-test temporary storage, processing, and rate-limit namespaces."""
+    clear_rate_limiter_state()
+    clear_shared_caches()
+    test_ns = uuid.uuid4().hex[:10]
     return test_settings.model_copy(
         update={
             "media_storage_dir": str(media_tmp_dir),
             "temp_storage_dir": str(processing_tmp_dir),
+            "rate_limit_key_prefix": f"umf:rl:test:{test_ns}",
+            "cache_key_prefix": f"umf:test:{test_ns}",
         }
     )
 

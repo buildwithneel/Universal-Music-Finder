@@ -203,6 +203,29 @@ class BadGatewayException(AppException):
         )
 
 
+class RateLimitExceededException(AppException):
+    """Raised when a client exceeds configured endpoint rate limits."""
+
+    def __init__(
+        self,
+        message: str = "Too many requests; please retry later",
+        error_code: str = "RATE_LIMIT_EXCEEDED",
+        retry_after_seconds: int = 60,
+        headers: dict[str, str] | None = None,
+        details: Any | None = None,
+    ) -> None:
+        merged_headers = {"Retry-After": str(max(1, retry_after_seconds))}
+        if headers:
+            merged_headers.update(headers)
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            error_code=error_code,
+            details=details if details is not None else {"retry_after_seconds": max(1, retry_after_seconds)},
+            headers=merged_headers,
+        )
+
+
 def _build_error_payload(
     *,
     code: str,

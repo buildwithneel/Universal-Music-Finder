@@ -60,3 +60,13 @@ class RecognitionListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+    page: int = 1
+    total_pages: int = 0
+    has_more: bool = False
+
+
+class RecognitionDeleteResponse(BaseModel):
+    """Confirmation payload returned when deleting an owned recognition history entry."""
+
+    id: uuid.UUID
+    message: str

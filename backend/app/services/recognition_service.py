@@ -237,6 +237,13 @@ def recognize_media_file(
         )
 
     db.commit()
+    from app.services.history_service import invalidate_user_history_cache
+
+    invalidate_user_history_cache(
+        user_id=user.id,
+        settings=settings,
+        recognition_id=recognition.id,
+    )
     _enqueue_song_enrichment_if_needed(unenriched_song_ids, settings)
     return get_user_recognition(db=db, user=user, recognition_id=recognition.id)
 

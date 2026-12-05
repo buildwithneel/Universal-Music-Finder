@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter, File, UploadFile, status
 
+from app.core.rate_limit import rate_limit_dependency
 from app.dependencies import CurrentUserDep, DBSessionDep, SettingsDep, StorageDep
 from app.schemas.media import MediaDeleteResponse, MediaProcessResponse, MediaResponse
 from app.services import audio_service, media_service
@@ -24,6 +25,7 @@ _UPLOAD_DESCRIPTION = (
     "/upload",
     response_model=MediaResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit_dependency("media_upload")],
     summary="Upload an audio or video file",
     description=_UPLOAD_DESCRIPTION,
 )
@@ -52,6 +54,7 @@ async def upload_media(
     "/{media_id}/process",
     response_model=MediaProcessResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[rate_limit_dependency("expensive_analysis")],
     summary="Extract and normalize media audio",
     description=(
         "Inspect an owned uploaded audio or video file with FFprobe, extract its audio "

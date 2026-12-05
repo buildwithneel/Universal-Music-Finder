@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter, Body, status
 
+from app.core.rate_limit import rate_limit_dependency
 from app.dependencies import CurrentUserDep, DBSessionDep, SettingsDep, StorageDep
 from app.schemas.audio_analysis import (
     AudioAnalysisRequest,
@@ -21,6 +22,7 @@ router = APIRouter(prefix="/audio-analysis", tags=["Audio Analysis & Embeddings"
     "/search",
     response_model=AudioSimilaritySearchResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[rate_limit_dependency("expensive_analysis")],
     summary="Search similar audio segments",
     description=(
         "Search owned stored audio segment embeddings using cosine similarity. "
@@ -46,6 +48,7 @@ def search_audio_embeddings(
     "/{media_id}",
     response_model=AudioAnalysisResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[rate_limit_dependency("expensive_analysis")],
     summary="Classify music/speech segments and extract audio embeddings",
     description=(
         "Analyze an owned processed media file into timestamped segments labeled as "

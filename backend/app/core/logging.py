@@ -2,7 +2,29 @@
 
 import logging
 import logging.config
+import re
 from typing import Any
+
+
+_SECRET_PATTERN = re.compile(
+    r"(Bearer\s+)[A-Za-z0-9\-_\.=]+|((?:password|api_token|secret|refresh_token|access_secret)\s*[=:]\s*)[^\s,;]+",
+    re.IGNORECASE,
+)
+
+
+class SensitiveDataRedactionFilter(logging.Filter):
+    """Scrub accidental credentials or bearer tokens before log records hit stdout."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            rendered = record.getMessage()
+            redacted = _SECRET_PATTERN.sub(r"\1\2[REDACTED]", rendered)
+            if redacted != rendered:
+                record.msg = redacted
+                record.args = ()
+        except Exception:
+            pass
+        return True
 
 
 def setup_logging(log_level: str = "INFO") -> logging.Logger:
@@ -18,11 +40,17 @@ def setup_logging(log_level: str = "INFO") -> logging.Logger:
                 "datefmt": "%Y-%m-%d %H:%M:%S",
             },
         },
+        "filters": {
+            "redact_secrets": {
+                "()": "app.core.logging.SensitiveDataRedactionFilter",
+            },
+        },
         "handlers": {
             "console": {
                 "class": "logging.StreamHandler",
                 "level": normalized_level,
                 "formatter": "standard",
+                "filters": ["redact_secrets"],
                 "stream": "ext://sys.stdout",
             },
         },
