@@ -1,0 +1,132 @@
+# Render Blueprint for Universal Music Finder (Free-tier compatible defaults)
+# IMPORTANT: Render Background Workers (type: worker) require a paid Starter plan ($7/mo+).
+# Per deployment policy, billable services are NOT automatically provisioned here.
+# See README.md for enabling the Render Celery worker once approved, or running a worker container externally.
+
+services:
+  - type: keyvalue
+    name: umf-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  - type: web
+    name: umf-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: bash ./scripts/start-web.sh
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: EXPOSE_API_DOCS
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: CELERY_WORKER_CONCURRENCY
+        value: "1"
+      - key: MAX_CONCURRENT_PROCESSING_TASKS
+        value: "1"
+      - key: MAX_CONCURRENT_RECOGNITION_REQUESTS
+        value: "2"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
+      - key: SECURITY_HSTS_ENABLED
+        value: "true"
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_KEY_PREFIX
+        value: umf
+      - key: S3_REGION
+        value: auto
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: umf-redis
+          property: connectionString
+      # Configure these secrets and external service URLs in the Render Dashboard (sync: false)
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUSTED_PROXY_IPS
+        value: '["*"]'
+      - key: S3_BUCKET_NAME
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: AUDD_API_TOKEN
+        sync: false
+      - key: ACRCLOUD_HOST
+        sync: false
+      - key: ACRCLOUD_ACCESS_KEY
+        sync: false
+      - key: ACRCLOUD_ACCESS_SECRET
+        sync: false
+      - key: SPOTIFY_CLIENT_ID
+        sync: false
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false
+
+# Optional Paid Render Celery Worker (uncomment only after approving Starter/Standard billing):
+#  - type: worker
+#    name: umf-celery-worker
+#    runtime: docker
+#    plan: starter
+#    dockerfilePath: ./backend/Dockerfile
+#    dockerContext: ./backend
+#    dockerCommand: bash ./scripts/start-worker.sh
+#    envVars:
+#      - key: ENVIRONMENT
+#        value: production
+#      - key: DEBUG
+#        value: "false"
+#      - key: STORAGE_BACKEND
+#        value: s3
+#      - key: CELERY_WORKER_CONCURRENCY
+#        value: "1"
+#      - key: REDIS_URL
+#        fromService:
+#          type: keyvalue
+#          name: umf-redis
+#          property: connectionString
+#      - key: DATABASE_URL
+#        sync: false
+#      - key: JWT_SECRET_KEY
+#        sync: false
+#      - key: S3_BUCKET_NAME
+#        sync: false
+#      - key: S3_ENDPOINT_URL
+#        sync: false
+#      - key: S3_ACCESS_KEY_ID
+#        sync: false
+#      - key: S3_SECRET_ACCESS_KEY
+#        sync: false
+#      - key: AUDD_API_TOKEN
+#        sync: false
+#      - key: ACRCLOUD_HOST
+#        sync: false
+#      - key: ACRCLOUD_ACCESS_KEY
+#        sync: false
+#      - key: ACRCLOUD_ACCESS_SECRET
+#        sync: false
+#      - key: SPOTIFY_CLIENT_ID
+#        sync: false
+#      - key: SPOTIFY_CLIENT_SECRET
+#        sync: false
