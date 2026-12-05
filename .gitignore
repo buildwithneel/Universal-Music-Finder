@@ -34,7 +34,8 @@ Thumbs.db
 logs/
 *.log
 
-# Temporary uploads and scratch files
+# Temporary uploads and local media storage
+storage/
 uploads/
 tmp/
 temp/
