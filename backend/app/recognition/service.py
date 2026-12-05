@@ -167,6 +167,7 @@ class RecognitionEngine:
         segment: AudioSegmentSpec,
         available: list[MusicRecognitionProvider],
         cancel_event: threading.Event,
+        timeline_offset_seconds: float = 0.0,
     ) -> _SegmentOutcome:
         if cancel_event.is_set():
             return _SegmentOutcome(segment=segment, status="cancelled")
@@ -195,7 +196,11 @@ class RecognitionEngine:
             )
 
         mapped = [
-            map_match_to_segment_timeline(match, segment)
+            map_match_to_segment_timeline(
+                match,
+                segment,
+                timeline_offset_seconds=timeline_offset_seconds,
+            )
             for match in outcome.matches
         ]
         return _SegmentOutcome(
@@ -212,6 +217,7 @@ class RecognitionEngine:
         wav_path: Path,
         segments: list[AudioSegmentSpec],
         cancel_event: threading.Event | None = None,
+        timeline_offset_seconds: float = 0.0,
     ) -> MultiSegmentRecognitionOutcome:
         """Recognize music across multiple segments with bounded concurrency and deduplication."""
         if not segments:
@@ -235,6 +241,7 @@ class RecognitionEngine:
                     segment=seg,
                     available=available,
                     cancel_event=effective_cancel,
+                    timeline_offset_seconds=timeline_offset_seconds,
                 )
                 for seg in segments
             ]
@@ -247,6 +254,7 @@ class RecognitionEngine:
                         segment=seg,
                         available=available,
                         cancel_event=effective_cancel,
+                        timeline_offset_seconds=timeline_offset_seconds,
                     )
                     for seg in segments
                 ]

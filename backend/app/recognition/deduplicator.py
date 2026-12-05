@@ -20,24 +20,26 @@ def canonical_track_key(match: NormalizedTrackMatch) -> tuple[str, ...]:
 def map_match_to_segment_timeline(
     match: NormalizedTrackMatch,
     segment: AudioSegmentSpec,
+    *,
+    timeline_offset_seconds: float = 0.0,
 ) -> NormalizedTrackMatch:
-    """Map a provider match onto the absolute media timeline while preserving provider timecodes."""
-    # Map relative within-clip offsets (< segment duration) onto the absolute timeline;
-    # track-level timecodes (>= segment duration) stay anchored at segment.start_time
-    # with the provider-reported timecode preserved separately.
+    """Map a provider match onto the original media timeline while preserving provider timecodes."""
+    seg_abs_start = round(segment.start_time + timeline_offset_seconds, 3)
+    seg_abs_end = round(segment.end_time + timeline_offset_seconds, 3)
+
     if 0.0 <= match.start_time < segment.duration_seconds:
-        abs_start = round(segment.start_time + match.start_time, 3)
+        abs_start = round(seg_abs_start + match.start_time, 3)
     else:
-        abs_start = segment.start_time
+        abs_start = seg_abs_start
 
     if (
         match.end_time is not None
         and match.end_time > match.start_time
         and match.end_time <= segment.duration_seconds
     ):
-        abs_end = round(min(segment.end_time, segment.start_time + match.end_time), 3)
+        abs_end = round(min(seg_abs_end, seg_abs_start + match.end_time), 3)
     else:
-        abs_end = segment.end_time
+        abs_end = seg_abs_end
 
     abs_end = max(abs_start, abs_end)
 
@@ -49,8 +51,8 @@ def map_match_to_segment_timeline(
         match,
         start_time=abs_start,
         end_time=abs_end,
-        segment_start_time=segment.start_time,
-        segment_end_time=segment.end_time,
+        segment_start_time=seg_abs_start,
+        segment_end_time=seg_abs_end,
         timecode=preserved_timecode,
     )
 

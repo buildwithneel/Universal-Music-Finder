@@ -1,7 +1,7 @@
 """Media upload and audio processing request/response schemas."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,6 +27,9 @@ class MediaResponse(BaseModel):
     processed_file_size: int | None = Field(default=None, description="Normalized WAV size in bytes.")
     processing_error_code: str | None = Field(default=None, description="Last processing error code if failed.")
     processed_at: datetime | None = Field(default=None, description="UTC timestamp when processing finished.")
+    preprocessed_file_size: int | None = Field(default=None, description="DSP-preprocessed WAV size in bytes.")
+    trim_offset_seconds: float | None = Field(default=None, description="Leading silence trimmed in seconds for timeline alignment.")
+    preprocessing_metadata: dict[str, Any] | None = Field(default=None, description="Audio preprocessing loudness and noise metrics.")
     created_at: datetime = Field(description="UTC timestamp when upload completed.")
 
 
