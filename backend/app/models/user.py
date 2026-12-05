@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.audio_analysis import AudioAnalysis
     from app.models.favorite import Favorite
     from app.models.job import Job
     from app.models.media import MediaFile
@@ -63,6 +64,11 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         passive_deletes=True,
     )
     jobs: Mapped[list["Job"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    audio_analyses: Mapped[list["AudioAnalysis"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,

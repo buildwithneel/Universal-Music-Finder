@@ -20,6 +20,7 @@ from app.models.job import Job
 from app.models.user import User
 from app.schemas.job import JobCreateRequest
 from app.services.media_service import get_user_media_file
+from app.workers.analysis_tasks import analyze_media_job
 from app.workers.celery_app import celery_app
 from app.workers.media_tasks import process_media_job
 from app.workers.recognition_tasks import full_pipeline_job, recognize_media_job
@@ -30,6 +31,7 @@ _JOB_TASK_MAP = {
     "media_processing": process_media_job,
     "recognition": recognize_media_job,
     "full_pipeline": full_pipeline_job,
+    "audio_analysis": analyze_media_job,
 }
 
 _ACTIVE_JOB_STATUSES = ("queued", "processing")
@@ -45,9 +47,9 @@ def create_and_dispatch_job(
     """Validate ownership/state, prevent duplicate active jobs, and enqueue Celery task."""
     media = get_user_media_file(db=db, user=user, media_id=payload.media_id)
 
-    if payload.job_type == "recognition" and media.upload_status != "processed":
+    if payload.job_type in ("recognition", "audio_analysis") and media.upload_status != "processed":
         raise ValidationException(
-            message="Media file must be processed before queueing a recognition job",
+            message=f"Media file must be processed before queueing a {payload.job_type} job",
             error_code="MEDIA_NOT_PROCESSED",
         )
 

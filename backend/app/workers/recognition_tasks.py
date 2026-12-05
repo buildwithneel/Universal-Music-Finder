@@ -67,6 +67,7 @@ def recognize_media_job(self, job_id: str) -> dict[str, Any]:
                 "total_segments": recognition.total_segments,
                 "processed_segments": recognition.processed_segments,
                 "failed_segments": recognition.failed_segments,
+                "skipped_segments": recognition.skipped_segments,
             }
             return mark_job_completed(
                 db,
@@ -158,6 +159,7 @@ def full_pipeline_job(self, job_id: str) -> dict[str, Any]:
                 "total_segments": recognition.total_segments,
                 "processed_segments": recognition.processed_segments,
                 "failed_segments": recognition.failed_segments,
+                "skipped_segments": recognition.skipped_segments,
                 "preprocessed": bool(media.preprocessed_storage_key),
             }
             return mark_job_completed(

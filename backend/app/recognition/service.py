@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 import threading
+from typing import Any
 
 from app.audio.segmenter import (
     AudioSegmentSpec,
@@ -18,6 +19,11 @@ from app.core.exceptions import (
     ServiceUnavailableException,
 )
 from app.core.logging import get_logger
+from app.ml.music_detection import (
+    AudioSegmentClassifier,
+    ModelWeightsUnavailableError,
+    get_recognition_segment_classifier,
+)
 from app.recognition.base import (
     MusicRecognitionProvider,
     ProviderAuthError,
@@ -74,9 +80,16 @@ class _SegmentOutcome:
 class RecognitionEngine:
     """Orchestrates primary and optional secondary music recognition providers."""
 
-    def __init__(self, *, registry: ProviderRegistry, settings: Settings) -> None:
+    def __init__(
+        self,
+        *,
+        registry: ProviderRegistry,
+        settings: Settings,
+        segment_classifier: AudioSegmentClassifier | None = None,
+    ) -> None:
         self._registry = registry
         self._settings = settings
+        self._segment_classifier = segment_classifier
 
     def _get_available_providers(self) -> list[MusicRecognitionProvider]:
         candidates = self._registry.get_ordered_candidates(
@@ -218,6 +231,7 @@ class RecognitionEngine:
         segments: list[AudioSegmentSpec],
         cancel_event: threading.Event | None = None,
         timeline_offset_seconds: float = 0.0,
+        segment_classifier: AudioSegmentClassifier | None = None,
     ) -> MultiSegmentRecognitionOutcome:
         """Recognize music across multiple segments with bounded concurrency and deduplication."""
         if not segments:
@@ -227,10 +241,101 @@ class RecognitionEngine:
             )
 
         available = self._get_available_providers()
+
+        # Phase 3 intelligent segment filtering (optional & graceful fallback if ML unavailable)
+        segments_to_recognize = list(segments)
+        classification_summary: dict[str, Any] | None = None
+        classifier = segment_classifier or self._segment_classifier
+        if classifier is None and self._settings.ml_classification_enabled:
+            classifier = get_recognition_segment_classifier(self._settings)
+
+        if self._settings.ml_classification_enabled and classifier is not None:
+            try:
+                if not classifier.is_available():
+                    raise ModelWeightsUnavailableError(
+                        message=f"ML classifier '{classifier.model_name}' weights are unavailable"
+                    )
+                predictions = classifier.classify_wav_segments(
+                    wav_path,
+                    segments,
+                    timeline_offset_seconds=timeline_offset_seconds,
+                )
+                label_counts = {"music": 0, "speech": 0, "mixed": 0, "silence": 0}
+                for pred in predictions:
+                    label_counts[pred.label] = label_counts.get(pred.label, 0) + 1
+
+                segments_to_recognize = [
+                    seg
+                    for seg, pred in zip(segments, predictions)
+                    if pred.recognition_recommended
+                ]
+                classification_summary = {
+                    "enabled": True,
+                    "fallback_to_unfiltered": False,
+                    "model_name": classifier.model_name,
+                    "model_version": classifier.model_version,
+                    "confidence_supported": classifier.confidence_supported,
+                    "device_used": predictions[0].device_used if predictions else "cpu",
+                    "total_segments": len(segments),
+                    "selected_for_recognition": len(segments_to_recognize),
+                    "skipped_segments": len(segments) - len(segments_to_recognize),
+                    "label_counts": label_counts,
+                    "segments": [
+                        {
+                            "index": pred.segment_index,
+                            "start_time": pred.start_time,
+                            "end_time": pred.end_time,
+                            "label": pred.label,
+                            "confidence": pred.confidence,
+                            "recognition_recommended": pred.recognition_recommended,
+                        }
+                        for pred in predictions
+                    ],
+                }
+            except ModelWeightsUnavailableError as exc:
+                logger.warning(
+                    "Falling back to unfiltered recognition because ML model is unavailable: %s",
+                    exc.message,
+                )
+                segments_to_recognize = list(segments)
+                classification_summary = {
+                    "enabled": True,
+                    "fallback_to_unfiltered": True,
+                    "reason": "model_unavailable",
+                    "total_segments": len(segments),
+                    "selected_for_recognition": len(segments),
+                    "skipped_segments": 0,
+                }
+        else:
+            classification_summary = {
+                "enabled": self._settings.ml_classification_enabled,
+                "fallback_to_unfiltered": self._settings.ml_classification_enabled,
+                "reason": "disabled"
+                if not self._settings.ml_classification_enabled
+                else "model_unavailable",
+                "total_segments": len(segments),
+                "selected_for_recognition": len(segments),
+                "skipped_segments": 0,
+            }
+
+        skipped_segments = len(segments) - len(segments_to_recognize)
+        if not segments_to_recognize:
+            return MultiSegmentRecognitionOutcome(
+                status="no_match",
+                provider=available[0].name,
+                matches=[],
+                total_segments=len(segments),
+                processed_segments=0,
+                failed_segments=0,
+                skipped_segments=skipped_segments,
+                fallback_used=False,
+                classification_summary=classification_summary,
+            )
+
         effective_cancel = cancel_event or threading.Event()
         max_workers = min(
             self._settings.max_concurrent_recognition_requests,
-            len(segments),
+            len(segments_to_recognize),
         )
 
         results: list[_SegmentOutcome]
@@ -243,7 +348,7 @@ class RecognitionEngine:
                     cancel_event=effective_cancel,
                     timeline_offset_seconds=timeline_offset_seconds,
                 )
-                for seg in segments
+                for seg in segments_to_recognize
             ]
         else:
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -256,7 +361,7 @@ class RecognitionEngine:
                         cancel_event=effective_cancel,
                         timeline_offset_seconds=timeline_offset_seconds,
                     )
-                    for seg in segments
+                    for seg in segments_to_recognize
                 ]
                 results = [future.result() for future in futures]
 
@@ -313,7 +418,9 @@ class RecognitionEngine:
                 total_segments=len(segments),
                 processed_segments=processed_segments,
                 failed_segments=failed_segments,
+                skipped_segments=skipped_segments,
                 fallback_used=fallback_used,
+                classification_summary=classification_summary,
             )
 
         provider_summary = ",".join(used_providers)[:64] if used_providers else available[0].name
@@ -324,5 +431,7 @@ class RecognitionEngine:
             total_segments=len(segments),
             processed_segments=processed_segments,
             failed_segments=failed_segments,
+            skipped_segments=skipped_segments,
             fallback_used=fallback_used,
+            classification_summary=classification_summary,
         )

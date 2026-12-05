@@ -120,6 +120,30 @@ class Settings(BaseSettings):
     preprocessing_highpass_hz: float | None = Field(default=None, ge=20.0, le=500.0)
     preprocessing_lowpass_hz: float | None = Field(default=None, ge=2000.0, le=20000.0)
 
+    # AI/ML Music & Speech Detection + Audio Embeddings (Steps 10 & 11)
+    ml_classification_enabled: bool = True
+    ml_classifier_backend: Literal["auto", "panns_cnn14", "sklearn_acoustic", "acoustic_rules"] = "auto"
+    ml_device: Literal["auto", "cpu", "cuda"] = "auto"
+    ml_classifier_weights_path: str | None = None
+    ml_sklearn_model_path: str | None = None
+    ml_allow_heuristic_fallback: bool = True
+    ml_filter_recognition_with_heuristics: bool = False
+    ml_silence_rms_threshold_db: float = Field(default=-45.0, ge=-80.0, le=-10.0)
+    ml_music_threshold: float = Field(default=0.45, ge=0.05, le=0.95)
+    ml_speech_threshold: float = Field(default=0.45, ge=0.05, le=0.95)
+    ml_mixed_music_threshold: float = Field(default=0.30, ge=0.05, le=0.90)
+    ml_mixed_speech_threshold: float = Field(default=0.30, ge=0.05, le=0.90)
+    ml_skip_speech_only_segments: bool = True
+    ml_skip_silent_segments: bool = True
+    ml_keep_mixed_segments: bool = True
+    ml_embedding_backend: Literal["auto", "panns_cnn14", "torchaudio_mel"] = "auto"
+    ml_embedding_weights_path: str | None = None
+    ml_analysis_segment_seconds: float = Field(default=10.0, gt=0, le=60.0)
+    ml_analysis_overlap_seconds: float = Field(default=2.0, ge=0.0, le=30.0)
+    ml_max_analysis_segments: int = Field(default=120, ge=1, le=500)
+    ml_similarity_default_threshold: float = Field(default=0.70, ge=-1.0, le=1.0)
+    ml_similarity_max_limit: int = Field(default=50, ge=1, le=200)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: Any) -> list[str]:
@@ -152,6 +176,9 @@ class Settings(BaseSettings):
         "celery_result_backend",
         "preprocessing_highpass_hz",
         "preprocessing_lowpass_hz",
+        "ml_classifier_weights_path",
+        "ml_sklearn_model_path",
+        "ml_embedding_weights_path",
         mode="before",
     )
     @classmethod
