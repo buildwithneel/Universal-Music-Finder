@@ -59,10 +59,21 @@ class Settings(BaseSettings):
     # Media constraints and local storage
     max_upload_size_mb: int = Field(default=100, ge=1, le=2048)
     max_video_duration_seconds: int = Field(default=600, ge=1, le=7200)
-    temp_storage_dir: str = "/tmp/universal-music-finder"
+    max_media_duration_seconds: int = Field(default=600, ge=1, le=7200)
+    temp_storage_dir: str = "./storage/tmp"
     storage_backend: Literal["local"] = "local"
     media_storage_dir: str = "./storage/uploads"
     upload_chunk_size_bytes: int = Field(default=1048576, ge=4096, le=16777216)
+
+    # FFmpeg media processing settings
+    ffmpeg_path: str = "ffmpeg"
+    ffprobe_path: str = "ffprobe"
+    ffmpeg_timeout_seconds: int = Field(default=60, ge=5, le=600)
+    max_processed_audio_size_mb: int = Field(default=50, ge=1, le=1024)
+    max_concurrent_processing_tasks: int = Field(default=2, ge=1, le=32)
+    target_audio_sample_rate: int = Field(default=16000, ge=8000, le=48000)
+    target_audio_channels: int = Field(default=1, ge=1, le=2)
+    target_audio_codec: str = "pcm_s16le"
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -144,6 +155,11 @@ class Settings(BaseSettings):
     def max_upload_size_bytes(self) -> int:
         """Maximum allowed upload size in bytes."""
         return self.max_upload_size_mb * 1024 * 1024
+
+    @property
+    def max_processed_audio_size_bytes(self) -> int:
+        """Maximum allowed processed audio output size in bytes."""
+        return self.max_processed_audio_size_mb * 1024 * 1024
 
     @property
     def is_development(self) -> bool:
