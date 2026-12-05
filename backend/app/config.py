@@ -3,6 +3,7 @@
 from functools import lru_cache
 import json
 from typing import Any, Literal
+from urllib.parse import quote_plus
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,9 +38,13 @@ class Settings(BaseSettings):
     )
 
     # Database and cache connections
-    database_url: str = (
-        "postgresql+asyncpg://postgres:postgres@localhost:5432/universal_music_finder"
-    )
+    database_url: SecretStr | None = None
+    postgres_host: str = "localhost"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
+    postgres_db: str = "music_finder"
+    postgres_user: str | None = None
+    postgres_password: SecretStr | None = None
+    db_echo: bool = False
     redis_url: str = "redis://localhost:6379/0"
 
     # Music recognition provider secrets
@@ -68,7 +73,7 @@ class Settings(BaseSettings):
             return [str(origin).strip() for origin in value if str(origin).strip()]
         raise ValueError("Invalid CORS_ORIGINS format")
 
-    @field_validator("audd_api_token", mode="before")
+    @field_validator("audd_api_token", "database_url", "postgres_password", mode="before")
     @classmethod
     def normalize_optional_secret(cls, value: Any) -> Any:
         """Treat empty string secret values as unset."""
@@ -85,6 +90,27 @@ class Settings(BaseSettings):
         if normalized not in allowed:
             raise ValueError(f"LOG_LEVEL must be one of {sorted(allowed)}")
         return normalized
+
+    @property
+    def sqlalchemy_database_url(self) -> str | None:
+        """Return a SQLAlchemy Psycopg 3 PostgreSQL URL from settings, if configured."""
+        if self.database_url is not None:
+            raw_url = self.database_url.get_secret_value().strip()
+            if raw_url.startswith("postgres://"):
+                return "postgresql+psycopg://" + raw_url[len("postgres://") :]
+            if raw_url.startswith("postgresql://"):
+                return "postgresql+psycopg://" + raw_url[len("postgresql://") :]
+            return raw_url
+
+        if self.postgres_user and self.postgres_password is not None:
+            encoded_user = quote_plus(self.postgres_user)
+            encoded_password = quote_plus(self.postgres_password.get_secret_value())
+            return (
+                f"postgresql+psycopg://{encoded_user}:{encoded_password}"
+                f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+            )
+
+        return None
 
     @property
     def max_upload_size_bytes(self) -> int:
