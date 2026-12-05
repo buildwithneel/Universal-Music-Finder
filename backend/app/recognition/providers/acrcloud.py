@@ -51,6 +51,10 @@ class ACRCloudProvider(MusicRecognitionProvider):
     def name(self) -> str:
         return "acrcloud"
 
+    @property
+    def max_clip_duration_seconds(self) -> float | None:
+        return self._settings.acrcloud_max_clip_seconds
+
     def is_available(self) -> bool:
         host = _clean_str(self._settings.acrcloud_host)
         key = self._settings.acrcloud_access_key

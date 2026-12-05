@@ -1,14 +1,12 @@
-"""Database-backed music recognition orchestration and history service."""
+"""Database-backed multi-segment music recognition orchestration and history service."""
 
 from datetime import datetime, timezone
-import io
-from pathlib import Path
 import uuid
-import wave
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.audio.segmenter import plan_segments_for_wav
 from app.config import Settings
 from app.core.exceptions import (
     AppException,
@@ -27,35 +25,6 @@ from app.services.storage_service import StorageBackend
 from app.utils.file_handler import TemporaryProcessingWorkspace
 
 logger = get_logger("services.recognition")
-
-
-def _extract_wav_sample_bytes(
-    *,
-    storage: StorageBackend,
-    processed_storage_key: str,
-    settings: Settings,
-) -> bytes:
-    """Slice a bounded sample (up to recognition_sample_duration_seconds) from normalized WAV."""
-    with TemporaryProcessingWorkspace(settings.temp_storage_dir) as workspace:
-        local_wav = workspace / "normalized.wav"
-        storage.materialize_to_path(processed_storage_key, local_wav)
-
-        try:
-            with wave.open(str(local_wav), "rb") as src:
-                params = src.getparams()
-                max_frames = params.framerate * settings.recognition_sample_duration_seconds
-                frames_to_read = min(params.nframes, max_frames)
-                raw_frames = src.readframes(frames_to_read)
-        except wave.Error:
-            return local_wav.read_bytes()
-
-        out_buf = io.BytesIO()
-        with wave.open(out_buf, "wb") as dst:
-            dst.setnchannels(params.nchannels)
-            dst.setsampwidth(params.sampwidth)
-            dst.setframerate(params.framerate)
-            dst.writeframes(raw_frames)
-        return out_buf.getvalue()
 
 
 def _find_or_create_song(db: Session, match: NormalizedTrackMatch) -> Song:
@@ -127,7 +96,7 @@ def recognize_media_file(
     storage: StorageBackend,
     engine: RecognitionEngine,
 ) -> Recognition:
-    """Identify music in an owned processed MediaFile and persist results in PostgreSQL."""
+    """Identify music across all segments of an owned processed MediaFile."""
     media = get_user_media_file(db=db, user=user, media_id=media_id)
 
     if media.upload_status != "processed" or not media.processed_storage_key:
@@ -142,12 +111,6 @@ def recognize_media_file(
             error_code="PROCESSED_AUDIO_MISSING",
         )
 
-    sample_bytes = _extract_wav_sample_bytes(
-        storage=storage,
-        processed_storage_key=media.processed_storage_key,
-        settings=settings,
-    )
-
     recognition = Recognition(
         user_id=user.id,
         media_file_id=media.id,
@@ -161,11 +124,18 @@ def recognize_media_file(
     db.refresh(recognition)
 
     try:
-        outcome = engine.recognize_audio_sample(
-            sample_bytes,
-            filename="sample.wav",
-            mime_type="audio/wav",
-        )
+        with TemporaryProcessingWorkspace(settings.temp_storage_dir) as workspace:
+            local_wav = workspace / "normalized.wav"
+            storage.materialize_to_path(media.processed_storage_key, local_wav)
+
+            segments = plan_segments_for_wav(local_wav, settings)
+            recognition.total_segments = len(segments)
+            db.commit()
+
+            outcome = engine.recognize_segments(
+                wav_path=local_wav,
+                segments=segments,
+            )
     except AppException as exc:
         recognition.status = "failed"
         recognition.error_code = exc.error_code
@@ -185,6 +155,9 @@ def recognize_media_file(
     now = datetime.now(timezone.utc)
     recognition.status = outcome.status
     recognition.provider = outcome.provider
+    recognition.total_segments = outcome.total_segments
+    recognition.processed_segments = outcome.processed_segments
+    recognition.failed_segments = outcome.failed_segments
     recognition.recognized_at = now
     recognition.error_code = None
     recognition.error_message = None
@@ -197,6 +170,8 @@ def recognize_media_file(
                 song_id=song.id,
                 start_time=match.start_time,
                 end_time=match.end_time,
+                segment_start_time=match.segment_start_time,
+                segment_end_time=match.segment_end_time,
                 provider=match.provider,
                 provider_track_id=match.provider_track_id,
                 timecode=match.timecode,
@@ -215,7 +190,7 @@ def get_user_recognition(
     user: User,
     recognition_id: uuid.UUID,
 ) -> Recognition:
-    """Retrieve a Recognition with matches and songs, enforcing user ownership."""
+    """Retrieve a Recognition with matches ordered chronologically, enforcing ownership."""
     stmt = (
         select(Recognition)
         .options(selectinload(Recognition.matches).selectinload(RecognitionMatch.song))

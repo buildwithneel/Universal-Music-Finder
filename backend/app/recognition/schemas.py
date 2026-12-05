@@ -18,6 +18,8 @@ class NormalizedTrackMatch:
     timecode: str | None = None
     start_time: float = 0.0
     end_time: float | None = None
+    segment_start_time: float | None = None
+    segment_end_time: float | None = None
     confidence: float | None = None
     provider_track_id: str | None = None
     artwork_url: str | None = None
@@ -39,9 +41,22 @@ class ProviderRecognitionResult:
 
 @dataclass(frozen=True)
 class RecognitionEngineOutcome:
-    """Final outcome produced by the recognition engine including fallback state."""
+    """Final outcome produced by a single-sample recognition engine call."""
 
     status: str  # "matched" or "no_match"
     provider: str
     matches: list[NormalizedTrackMatch] = field(default_factory=list)
+    fallback_used: bool = False
+
+
+@dataclass(frozen=True)
+class MultiSegmentRecognitionOutcome:
+    """Aggregated outcome across all processed audio segments."""
+
+    status: str  # "matched" or "no_match"
+    provider: str | None
+    matches: list[NormalizedTrackMatch] = field(default_factory=list)
+    total_segments: int = 0
+    processed_segments: int = 0
+    failed_segments: int = 0
     fallback_used: bool = False

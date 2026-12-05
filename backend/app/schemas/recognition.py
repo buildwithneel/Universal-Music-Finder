@@ -17,6 +17,8 @@ class RecognitionMatchResponse(BaseModel):
     id: uuid.UUID
     start_time: float
     end_time: float | None = None
+    segment_start_time: float | None = None
+    segment_end_time: float | None = None
     provider: str
     provider_track_id: str | None = None
     timecode: str | None = None
@@ -38,6 +40,9 @@ class RecognitionResponse(BaseModel):
     status: str
     provider: str | None = None
     duration: float | None = None
+    total_segments: int | None = None
+    processed_segments: int | None = None
+    failed_segments: int | None = None
     error_code: str | None = None
     error_message: str | None = None
     recognized_at: datetime | None = None

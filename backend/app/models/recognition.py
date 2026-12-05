@@ -12,6 +12,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     text,
@@ -75,6 +76,9 @@ class Recognition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     provider: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     duration: Mapped[float | None] = mapped_column(Float, nullable=True)
+    total_segments: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    processed_segments: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    failed_segments: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     recognized_at: Mapped[datetime | None] = mapped_column(
@@ -88,6 +92,7 @@ class Recognition(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         back_populates="recognition",
         cascade="all, delete-orphan",
         passive_deletes=True,
+        order_by="RecognitionMatch.start_time",
     )
     jobs: Mapped[list["Job"]] = relationship(
         back_populates="recognition",
@@ -131,6 +136,8 @@ class RecognitionMatch(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
     start_time: Mapped[float] = mapped_column(Float, nullable=False)
     end_time: Mapped[float | None] = mapped_column(Float, nullable=True)
+    segment_start_time: Mapped[float | None] = mapped_column(Float, nullable=True)
+    segment_end_time: Mapped[float | None] = mapped_column(Float, nullable=True)
     provider: Mapped[str] = mapped_column(String(64), nullable=False)
     provider_track_id: Mapped[str | None] = mapped_column(
         String(255),

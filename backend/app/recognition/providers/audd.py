@@ -83,6 +83,10 @@ class AudDProvider(MusicRecognitionProvider):
     def name(self) -> str:
         return "audd"
 
+    @property
+    def max_clip_duration_seconds(self) -> float | None:
+        return self._settings.audd_max_clip_seconds
+
     def is_available(self) -> bool:
         token = self._settings.audd_api_token
         return token is not None and bool(token.get_secret_value().strip())

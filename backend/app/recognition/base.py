@@ -131,6 +131,11 @@ class MusicRecognitionProvider(ABC):
     def name(self) -> str:
         """Canonical lowercase identifier for this provider."""
 
+    @property
+    def max_clip_duration_seconds(self) -> float | None:
+        """Optional maximum clip duration supported per API request (in seconds)."""
+        return None
+
     @abstractmethod
     def is_available(self) -> bool:
         """Return True if required provider credentials and configuration are present."""
