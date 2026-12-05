@@ -1,10 +1,11 @@
 """Database-backed multi-segment music recognition orchestration and history service."""
 
 from datetime import datetime, timezone
+from typing import Any
 import uuid
 
-from typing import Any
-
+from kombu.exceptions import KombuError
+from redis.exceptions import RedisError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -83,10 +84,47 @@ def _find_or_create_song(db: Session, match: NormalizedTrackMatch) -> Song:
         youtube_url=match.youtube_url,
         apple_music_url=match.apple_music_url,
         song_link=match.song_link,
+        original_provider_metadata={
+            "provider": match.provider,
+            "provider_track_id": match.provider_track_id,
+            "title": match.title.strip(),
+            "artist": match.artist.strip(),
+            "album": match.album,
+            "release_date": match.release_date,
+            "label": match.label,
+            "isrc": normalized_isrc,
+            "artwork_url": match.artwork_url,
+            "spotify_url": match.spotify_url,
+            "apple_music_url": match.apple_music_url,
+            "youtube_url": match.youtube_url,
+            "song_link": match.song_link,
+        },
     )
     db.add(song)
     db.flush()
     return song
+
+
+def _enqueue_song_enrichment_if_needed(song_ids: list[str], settings: Settings) -> bool:
+    """Schedule non-blocking metadata enrichment in Celery without delaying recognition."""
+    if (
+        not song_ids
+        or not settings.metadata_enrichment_enabled
+        or not settings.metadata_async_enrichment_on_recognition
+        or settings.celery_task_always_eager
+    ):
+        return False
+    try:
+        from app.workers.metadata_tasks import enrich_songs_metadata_job
+
+        enrich_songs_metadata_job.apply_async(args=[song_ids])
+        return True
+    except (KombuError, RedisError, OSError) as exc:
+        logger.warning(
+            "Skipping async metadata enrichment (broker unavailable: %s)",
+            type(exc).__name__,
+        )
+        return False
 
 
 def recognize_media_file(
@@ -177,8 +215,11 @@ def recognize_media_file(
     recognition.error_code = None
     recognition.error_message = None
 
+    unenriched_song_ids: list[str] = []
     for match in outcome.matches:
         song = _find_or_create_song(db, match)
+        if song.metadata_enriched_at is None and str(song.id) not in unenriched_song_ids:
+            unenriched_song_ids.append(str(song.id))
         db.add(
             RecognitionMatch(
                 recognition_id=recognition.id,
@@ -196,6 +237,7 @@ def recognize_media_file(
         )
 
     db.commit()
+    _enqueue_song_enrichment_if_needed(unenriched_song_ids, settings)
     return get_user_recognition(db=db, user=user, recognition_id=recognition.id)
 
 

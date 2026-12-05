@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Index, String, Text
+from sqlalchemy import DateTime, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
@@ -31,6 +33,15 @@ class Song(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     youtube_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     apple_music_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     song_link: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    artists: Mapped[list[str] | None] = mapped_column(ARRAY(String(255)), nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    metadata_source: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    metadata_enriched_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    original_provider_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    enrichment_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
     recognition_matches: Mapped[list["RecognitionMatch"]] = relationship(
         back_populates="song",
