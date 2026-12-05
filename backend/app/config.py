@@ -144,6 +144,29 @@ class Settings(BaseSettings):
     ml_similarity_default_threshold: float = Field(default=0.70, ge=-1.0, le=1.0)
     ml_similarity_max_limit: int = Field(default=50, ge=1, le=200)
 
+    # Song Metadata Enrichment (Step 12)
+    metadata_enrichment_enabled: bool = True
+    metadata_async_enrichment_on_recognition: bool = True
+    metadata_request_timeout_seconds: float = Field(default=8.0, ge=1.0, le=60.0)
+    metadata_cache_ttl_seconds: int = Field(default=86400, ge=60, le=2592000)
+    metadata_providers_order: list[str] = Field(
+        default_factory=lambda: ["spotify", "musicbrainz", "apple_music"]
+    )
+    musicbrainz_enabled: bool = True
+    musicbrainz_api_url: str = "https://musicbrainz.org/ws/2"
+    musicbrainz_cover_art_url: str = "https://coverartarchive.org"
+    musicbrainz_user_agent: str = (
+        "UniversalMusicFinder/0.1.0 (https://github.com/buildwithneel/Universal-Music-Finder)"
+    )
+    musicbrainz_min_interval_seconds: float = Field(default=1.1, ge=0.0, le=10.0)
+    spotify_client_id: str | None = None
+    spotify_client_secret: SecretStr | None = None
+    spotify_api_url: str = "https://api.spotify.com/v1"
+    spotify_accounts_url: str = "https://accounts.spotify.com/api/token"
+    apple_music_enabled: bool = True
+    apple_music_storefront: str = "us"
+    apple_music_search_url: str = "https://itunes.apple.com"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: Any) -> list[str]:
@@ -179,6 +202,8 @@ class Settings(BaseSettings):
         "ml_classifier_weights_path",
         "ml_sklearn_model_path",
         "ml_embedding_weights_path",
+        "spotify_client_id",
+        "spotify_client_secret",
         mode="before",
     )
     @classmethod
