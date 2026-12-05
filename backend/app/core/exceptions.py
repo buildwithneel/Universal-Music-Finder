@@ -21,12 +21,67 @@ class AppException(Exception):
         status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR,
         error_code: str = "INTERNAL_ERROR",
         details: Any | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.error_code = error_code
         self.details = details
+        self.headers = headers
+
+
+class UnauthorizedException(AppException):
+    """Raised when authentication credentials are missing, invalid, or expired."""
+
+    def __init__(
+        self,
+        message: str = "Authentication required",
+        error_code: str = "UNAUTHORIZED",
+        details: Any | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            error_code=error_code,
+            details=details,
+            headers=headers or {"WWW-Authenticate": "Bearer"},
+        )
+
+
+class ForbiddenException(AppException):
+    """Raised when an authenticated user is not permitted to access a resource."""
+
+    def __init__(
+        self,
+        message: str = "Permission denied",
+        error_code: str = "FORBIDDEN",
+        details: Any | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_403_FORBIDDEN,
+            error_code=error_code,
+            details=details,
+        )
+
+
+class ConflictException(AppException):
+    """Raised when a request conflicts with existing resource state."""
+
+    def __init__(
+        self,
+        message: str = "Resource conflict",
+        error_code: str = "CONFLICT",
+        details: Any | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_409_CONFLICT,
+            error_code=error_code,
+            details=details,
+        )
 
 
 class BadRequestException(AppException):
@@ -153,6 +208,7 @@ def register_exception_handlers(app: FastAPI, *, debug: bool = False) -> None:
                 path=request.url.path,
                 details=exc.details,
             ),
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)

@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     # Music recognition provider secrets
     audd_api_token: SecretStr | None = None
 
+    # Authentication / JWT
+    jwt_secret_key: SecretStr | None = None
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    access_token_expire_minutes: int = Field(default=15, ge=1, le=1440)
+    refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
+
     # Media constraints and temporary storage
     max_upload_size_mb: int = Field(default=100, ge=1, le=2048)
     max_video_duration_seconds: int = Field(default=600, ge=1, le=7200)
@@ -73,7 +79,13 @@ class Settings(BaseSettings):
             return [str(origin).strip() for origin in value if str(origin).strip()]
         raise ValueError("Invalid CORS_ORIGINS format")
 
-    @field_validator("audd_api_token", "database_url", "postgres_password", mode="before")
+    @field_validator(
+        "audd_api_token",
+        "database_url",
+        "postgres_password",
+        "jwt_secret_key",
+        mode="before",
+    )
     @classmethod
     def normalize_optional_secret(cls, value: Any) -> Any:
         """Treat empty string secret values as unset."""
@@ -111,6 +123,19 @@ class Settings(BaseSettings):
             )
 
         return None
+
+    def get_jwt_secret(self) -> str:
+        """Return the configured JWT secret key or raise an informative error."""
+        if self.jwt_secret_key is None:
+            raise ValueError(
+                "JWT_SECRET_KEY is not configured. Set a strong random secret in backend/.env."
+            )
+        secret = self.jwt_secret_key.get_secret_value().strip()
+        if len(secret) < 32:
+            raise ValueError(
+                "JWT_SECRET_KEY must be at least 32 characters long for secure signing."
+            )
+        return secret
 
     @property
     def max_upload_size_bytes(self) -> int:
