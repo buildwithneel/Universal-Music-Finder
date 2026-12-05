@@ -7,6 +7,12 @@
     color-scheme: light;
   }
 
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   *:focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-600;
   }
@@ -20,5 +26,11 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 }

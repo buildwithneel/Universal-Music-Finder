@@ -30,11 +30,16 @@ export function SongArtwork({
     );
   }
 
+  const px = size === 'sm' ? 40 : size === 'lg' ? 64 : 48;
+
   return (
     <img
       src={url}
       alt={`${title} cover artwork`}
+      width={px}
+      height={px}
       loading="lazy"
+      decoding="async"
       onError={() => setErrored(true)}
       className={cn('shrink-0 border border-slate-200 object-cover', dims)}
     />
